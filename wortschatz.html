@@ -66,6 +66,11 @@
     font-size: 10px; text-transform: uppercase; letter-spacing: .1em;
     color: var(--faint); margin-bottom: 12px; display: flex; justify-content: space-between;
   }
+  .flag-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+    font-size: 12px; color: var(--muted); cursor: pointer;
+  }
+  .flag-row input { width: 15px; height: 15px; cursor: pointer; accent-color: var(--s1); }
   .word {
     font-family: 'Bricolage Grotesque', sans-serif;
     font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em;
@@ -280,6 +285,7 @@
     </div>
     <div class="controls" id="browseLevelChips"></div>
     <div class="controls" id="browsePosChips"></div>
+    <div class="controls" id="browseFlagChips"></div>
     <div class="browse-list" id="browseList"></div>
   </div>
 
@@ -1163,7 +1169,7 @@ var LESSON_SIZE = 30;
 var words = [], progress = {}, dayLog = {}, levelFilter = "all";
 var dailyLesson = { date: null, ids: [] };
 var current = null, answered = false, canSave = true;
-var browseLevel = "all", browsePos = "all";
+var browseLevel = "all", browsePos = "all", browseFlagOnly = false;
 
 var POS_LABEL = { noun: "Noun", verb: "Verb", numqw: "Number/Question", other: "Adj/Adv" };
 var POS_EXCEPTIONS = { "sollen": "verb", "die erfahrung machen": "verb" };
@@ -1260,6 +1266,13 @@ function stageOf(w) {
   return p ? p.stage : 1;
 }
 function isMastered(w) { return stageOf(w) > 3; }
+function isFlagged(w) { var p = progress[w.id]; return !!(p && p.flagged); }
+function setFlag(id, val) {
+  var p = progress[id] || { stage: 1, right: 0, wrong: 0 };
+  p.flagged = val;
+  progress[id] = p;
+  save();
+}
 
 function lessonWordsAll() {
   var idSet = {};
@@ -1411,11 +1424,17 @@ function renderBrowseChips() {
     var n = p[0] === "all" ? words.length : words.filter(function (w) { return posOf(w) === p[0]; }).length;
     return '<button class="chip' + (browsePos === p[0] ? " on" : "") + '" data-pos="' + p[0] + '">' + p[1] + ' &middot; ' + n + '</button>';
   }).join("");
+
+  var flaggedCount = words.filter(function (w) { return isFlagged(w); }).length;
+  document.getElementById("browseFlagChips").innerHTML =
+    '<button class="chip' + (browseFlagOnly ? " on" : "") + '" id="flagFilterBtn">🚩 Flagged only &middot; ' + flaggedCount + '</button>';
 }
 
 function renderBrowseList() {
   var list = words.filter(function (w) {
-    return (browseLevel === "all" || w.level === browseLevel) && (browsePos === "all" || posOf(w) === browsePos);
+    return (browseLevel === "all" || w.level === browseLevel) &&
+      (browsePos === "all" || posOf(w) === browsePos) &&
+      (!browseFlagOnly || isFlagged(w));
   }).slice().sort(function (a, b) {
     return stripArticle(a.de).toLowerCase().localeCompare(stripArticle(b.de).toLowerCase());
   });
@@ -1427,7 +1446,7 @@ function renderBrowseList() {
   }
   wrap.innerHTML = list.map(function (w) {
     return '<div class="browse-row">' +
-      '<div class="browse-de">' + w.de + '</div>' +
+      '<div class="browse-de">' + (isFlagged(w) ? "🚩 " : "") + w.de + '</div>' +
       '<div class="browse-en">' + w.en.replace(/\//g, " / ") + '</div>' +
       '<div class="browse-tag">' + w.level + ' &middot; ' + POS_LABEL[posOf(w)] + '</div>' +
     '</div>';
@@ -1480,7 +1499,9 @@ function renderCard() {
 
   var stage = stageOf(current);
   var html = '<div class="card stage' + stage + '">' +
-    '<div class="prompt-label"><span>' + STAGE_LABEL[stage] + '</span><span>' + current.level + '</span></div>';
+    '<div class="prompt-label"><span>' + STAGE_LABEL[stage] + '</span><span>' + current.level + '</span></div>' +
+    '<label class="flag-row"><input type="checkbox" id="flagword"' + (isFlagged(current) ? " checked" : "") + '> ' +
+    '<span>Still learning this — not 100% yet</span></label>';
 
   if (stage === 1) {
     var opts = distractors(current, 3).concat([current]);
@@ -1519,6 +1540,14 @@ function renderCard() {
   if (inp) {
     inp.focus();
     inp.addEventListener("keyup", function (e) { if (e.key === "Enter") submitTyped(); });
+  }
+
+  var flagCb = document.getElementById("flagword");
+  if (flagCb) {
+    flagCb.addEventListener("change", function () {
+      setFlag(current.id, flagCb.checked);
+      renderBrowseCard();
+    });
   }
 }
 
@@ -1708,6 +1737,12 @@ document.getElementById("browsePosChips").addEventListener("click", function (e)
   var c = e.target.closest("[data-pos]");
   if (!c) return;
   browsePos = c.dataset.pos;
+  renderBrowseChips();
+  renderBrowseList();
+});
+document.getElementById("browseFlagChips").addEventListener("click", function (e) {
+  if (!e.target.closest("#flagFilterBtn")) return;
+  browseFlagOnly = !browseFlagOnly;
   renderBrowseChips();
   renderBrowseList();
 });
