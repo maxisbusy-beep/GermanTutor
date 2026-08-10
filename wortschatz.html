@@ -176,6 +176,19 @@
   .history-mastered { color: var(--done); font-weight: 600; min-width: 30px; text-align: right; }
   .history-empty { color: var(--faint); font-size: 12px; padding: 4px 0; }
 
+  .browse-list { max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .browse-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .browse-row:last-child { border-bottom: none; }
+  .browse-de { font-weight: 600; min-width: 38%; }
+  .browse-en { flex: 1; color: var(--muted); }
+  .browse-tag {
+    font-size: 10px; padding: 2px 7px; border-radius: 10px;
+    background: var(--panel2); color: var(--faint); flex: 0 0 auto; white-space: nowrap;
+  }
+
   .empty { text-align: center; padding: 50px 20px; color: var(--faint); font-size: 14px; line-height: 1.6; }
 
   .tools { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -242,6 +255,14 @@
       </div>
       <div class="lesson-arrow">&rarr;</div>
     </button>
+    <button class="lesson-card" id="browseCard" type="button">
+      <div class="lesson-pie" id="browsePie"><div class="lesson-pie-hole"></div></div>
+      <div class="lesson-info">
+        <div class="lesson-title">Browse All Vocabulary</div>
+        <div class="lesson-sub" id="browseSub">0 / 0 mastered overall</div>
+      </div>
+      <div class="lesson-arrow">&rarr;</div>
+    </button>
     <button class="lesson-card" disabled type="button">
       <div class="lesson-pie lesson-pie-empty"><div class="lesson-pie-hole"></div></div>
       <div class="lesson-info">
@@ -249,6 +270,17 @@
         <div class="lesson-sub">Coming soon</div>
       </div>
     </button>
+  </div>
+
+  <div id="browse-view" class="hidden">
+    <button class="back-link" id="backHomeFromBrowse" type="button">&larr; Today's lessons</button>
+    <div class="lesson-heading">
+      <h2>All Vocabulary</h2>
+      <span class="sub" style="margin:0" id="browseCount"></span>
+    </div>
+    <div class="controls" id="browseLevelChips"></div>
+    <div class="controls" id="browsePosChips"></div>
+    <div class="browse-list" id="browseList"></div>
   </div>
 
   <div id="lesson-view" class="hidden">
@@ -1131,6 +1163,22 @@ var LESSON_SIZE = 30;
 var words = [], progress = {}, dayLog = {}, levelFilter = "all";
 var dailyLesson = { date: null, ids: [] };
 var current = null, answered = false, canSave = true;
+var browseLevel = "all", browsePos = "all";
+
+var POS_LABEL = { noun: "Noun", verb: "Verb", numqw: "Number/Question", other: "Adj/Adv" };
+var POS_EXCEPTIONS = { "sollen": "verb", "die erfahrung machen": "verb" };
+var NUMQW_IDS = {};
+["null","eins","zwei","drei","vier","fünf","sechs","sieben","acht","neun","zehn","elf","zwölf",
+ "zwanzig","dreißig","vierzig","fünfzig","hundert","tausend",
+ "was","wer","wo","wann","warum","wie","welche","wieviel","woher","wohin"].forEach(function (id) { NUMQW_IDS[id] = 1; });
+
+function posOf(w) {
+  if (POS_EXCEPTIONS[w.id]) return POS_EXCEPTIONS[w.id];
+  if (/^(der|die|das)\s/i.test(w.de)) return "noun";
+  if (NUMQW_IDS[w.id]) return "numqw";
+  if (/^to\s/i.test(w.en)) return "verb";
+  return "other";
+}
 
 function pad(n) { return String(n).padStart(2, "0"); }
 function dateKey(d) {
@@ -1227,6 +1275,12 @@ function lessonProgress() {
   var lw = lessonWordsAll();
   var total = lw.length;
   var mastered = lw.filter(function (w) { return isMastered(w); }).length;
+  return { total: total, mastered: mastered, pct: total ? Math.round(mastered / total * 100) : 0 };
+}
+
+function overallProgress() {
+  var total = words.length;
+  var mastered = words.filter(function (w) { return isMastered(w); }).length;
   return { total: total, mastered: mastered, pct: total ? Math.round(mastered / total * 100) : 0 };
 }
 
@@ -1334,6 +1388,50 @@ function renderHomeCard() {
   var lp = lessonProgress();
   document.getElementById("lessonPie").style.setProperty("--pct", lp.pct);
   document.getElementById("lessonSub").textContent = lp.mastered + " / " + lp.total + " mastered";
+}
+
+function renderBrowseCard() {
+  var op = overallProgress();
+  document.getElementById("browsePie").style.setProperty("--pct", op.pct);
+  document.getElementById("browseSub").textContent = op.mastered + " / " + op.total + " mastered overall";
+}
+
+function renderBrowseChips() {
+  var levels = ["all", "A1", "A2", "B1"];
+  var lvWrap = document.getElementById("browseLevelChips");
+  lvWrap.innerHTML = levels.map(function (l) {
+    var n = l === "all" ? words.length : words.filter(function (w) { return w.level === l; }).length;
+    return '<button class="chip' + (browseLevel === l ? " on" : "") + '" data-lv="' + l + '">' +
+      (l === "all" ? "All levels" : l) + ' &middot; ' + n + '</button>';
+  }).join("");
+
+  var posList = [["all", "All types"], ["noun", "Nouns"], ["verb", "Verbs"], ["other", "Adjectives & Adverbs"], ["numqw", "Numbers & Question words"]];
+  var posWrap = document.getElementById("browsePosChips");
+  posWrap.innerHTML = posList.map(function (p) {
+    var n = p[0] === "all" ? words.length : words.filter(function (w) { return posOf(w) === p[0]; }).length;
+    return '<button class="chip' + (browsePos === p[0] ? " on" : "") + '" data-pos="' + p[0] + '">' + p[1] + ' &middot; ' + n + '</button>';
+  }).join("");
+}
+
+function renderBrowseList() {
+  var list = words.filter(function (w) {
+    return (browseLevel === "all" || w.level === browseLevel) && (browsePos === "all" || posOf(w) === browsePos);
+  }).slice().sort(function (a, b) {
+    return stripArticle(a.de).toLowerCase().localeCompare(stripArticle(b.de).toLowerCase());
+  });
+  document.getElementById("browseCount").textContent = list.length + (list.length === 1 ? " word" : " words");
+  var wrap = document.getElementById("browseList");
+  if (!list.length) {
+    wrap.innerHTML = '<div class="empty">No words match these filters.</div>';
+    return;
+  }
+  wrap.innerHTML = list.map(function (w) {
+    return '<div class="browse-row">' +
+      '<div class="browse-de">' + w.de + '</div>' +
+      '<div class="browse-en">' + w.en.replace(/\//g, " / ") + '</div>' +
+      '<div class="browse-tag">' + w.level + ' &middot; ' + POS_LABEL[posOf(w)] + '</div>' +
+    '</div>';
+  }).join("");
 }
 
 function renderToday() {
@@ -1448,6 +1546,7 @@ function advance(correct) {
   save();
   renderToday();
   renderHomeCard();
+  renderBrowseCard();
 }
 
 function showConfetti() {
@@ -1575,17 +1674,43 @@ document.getElementById("levelchips").addEventListener("click", function (e) {
 function showHome() {
   document.getElementById("home-view").classList.remove("hidden");
   document.getElementById("lesson-view").classList.add("hidden");
+  document.getElementById("browse-view").classList.add("hidden");
   renderHomeCard();
+  renderBrowseCard();
 }
 function showLesson() {
   document.getElementById("home-view").classList.add("hidden");
+  document.getElementById("browse-view").classList.add("hidden");
   document.getElementById("lesson-view").classList.remove("hidden");
   renderChips();
   renderCard();
   renderToday();
 }
+function showBrowse() {
+  document.getElementById("home-view").classList.add("hidden");
+  document.getElementById("lesson-view").classList.add("hidden");
+  document.getElementById("browse-view").classList.remove("hidden");
+  renderBrowseChips();
+  renderBrowseList();
+}
 document.getElementById("lessonCard").addEventListener("click", showLesson);
 document.getElementById("backHome").addEventListener("click", showHome);
+document.getElementById("browseCard").addEventListener("click", showBrowse);
+document.getElementById("backHomeFromBrowse").addEventListener("click", showHome);
+document.getElementById("browseLevelChips").addEventListener("click", function (e) {
+  var c = e.target.closest("[data-lv]");
+  if (!c) return;
+  browseLevel = c.dataset.lv;
+  renderBrowseChips();
+  renderBrowseList();
+});
+document.getElementById("browsePosChips").addEventListener("click", function (e) {
+  var c = e.target.closest("[data-pos]");
+  if (!c) return;
+  browsePos = c.dataset.pos;
+  renderBrowseChips();
+  renderBrowseList();
+});
 
 document.getElementById("historytoggle").addEventListener("click", function () {
   var el = document.getElementById("historylist");
@@ -1627,7 +1752,7 @@ document.getElementById("import").addEventListener("click", function () {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         progress: progress, custom: d.custom || "", levelFilter: d.levelFilter || "all", history: dayLog, lesson: dailyLesson
       }));
-      load(); renderChips(); renderCard(); renderToday(); renderHomeCard();
+      load(); renderChips(); renderCard(); renderToday(); renderHomeCard(); renderBrowseCard();
       io.classList.add("hidden");
       ionote.textContent = "Progress restored.";
     } catch (e) {
@@ -1645,7 +1770,7 @@ document.getElementById("import").addEventListener("click", function () {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       progress: progress, custom: custom, levelFilter: levelFilter, history: dayLog, lesson: dailyLesson
     }));
-    load(); renderChips(); renderCard(); renderToday(); renderHomeCard();
+    load(); renderChips(); renderCard(); renderToday(); renderHomeCard(); renderBrowseCard();
     io.classList.add("hidden");
     ionote.textContent = "Added " + added.length + " lines. Duplicates were skipped.";
   }
@@ -1658,6 +1783,7 @@ document.getElementById("reset").addEventListener("click", function () {
   renderChips();
   renderCard();
   renderHomeCard();
+  renderBrowseCard();
   ionote.textContent = "Progress reset.";
 });
 
