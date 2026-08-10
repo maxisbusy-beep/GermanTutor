@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1B22">
+<title>Wortschatz — German Vocabulary Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1C1B22;
+    --panel: #24232C;
+    --panel2: #2C2B36;
+    --ink: #F0EEE9;
+    --muted: #9B98A8;
+    --faint: #6B6879;
+    --line: #37353F;
+    --s1: #D4A24C;   /* stage 1 - recognise */
+    --s2: #5FA8A0;   /* stage 2 - de->en */
+    --s3: #A87FD4;   /* stage 3 - en->de */
+    --done: #6FBF73;
+    --bad: #D9695F;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 40px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 22px 18px 60px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  h1 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 26px; font-weight: 800; margin: 0; letter-spacing: -0.02em;
+  }
+  .sub { font-size: 12px; color: var(--faint); margin-bottom: 18px; }
+
+  .stagebar { display: flex; gap: 4px; margin-bottom: 6px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel); }
+  .stagebar div { height: 100%; transition: width .35s ease; }
+  .stagekey { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 20px; flex-wrap: wrap; gap: 8px; }
+  .stagekey span { display: flex; align-items: center; gap: 5px; }
+  .sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  .controls { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 11px; font-size: 11px; border-radius: 20px;
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    cursor: pointer; font-family: inherit;
+  }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 26px 20px; margin-bottom: 16px;
+    border-top: 3px solid var(--s1);
+  }
+  .card.stage2 { border-top-color: var(--s2); }
+  .card.stage3 { border-top-color: var(--s3); }
+
+  .prompt-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--faint); margin-bottom: 12px; display: flex; justify-content: space-between;
+  }
+  .word {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em;
+    margin-bottom: 6px; word-break: break-word;
+  }
+  .hint { font-size: 12px; color: var(--faint); margin-bottom: 20px; }
+
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choice {
+    text-align: left; padding: 13px 15px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    font-size: 15px; cursor: pointer; font-family: inherit; transition: all .12s ease;
+  }
+  .choice:hover:not(:disabled) { border-color: var(--muted); }
+  .choice.right { background: rgba(111,191,115,.16); border-color: var(--done); color: var(--done); }
+  .choice.wrong { background: rgba(217,105,95,.14); border-color: var(--bad); color: var(--bad); }
+  .choice:disabled { cursor: default; }
+
+  .typerow { display: flex; gap: 8px; }
+  .typerow input {
+    flex: 1; padding: 13px 15px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    font-size: 16px; font-family: inherit;
+  }
+  .typerow input:focus { outline: 2px solid var(--s2); outline-offset: 1px; }
+  .card.stage3 .typerow input:focus { outline-color: var(--s3); }
+  .typerow button {
+    padding: 0 18px; border-radius: 9px; border: none;
+    background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  .skip-btn {
+    width: 100%; margin-top: 10px; padding: 12px; border-radius: 9px; border: none;
+    background: var(--bad); color: #fff; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  .skip-btn:hover:not(:disabled) { opacity: .9; }
+  .skip-btn:disabled { opacity: .5; cursor: default; }
+
+  .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 999; overflow: hidden; }
+  .confetti-piece {
+    position: absolute; top: -12px; border-radius: 2px;
+    animation-name: confetti-fall; animation-timing-function: ease-in; animation-fill-mode: forwards;
+  }
+  @keyframes confetti-fall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(112vh) rotate(360deg); opacity: 0; }
+  }
+  .sad-face {
+    position: absolute; top: 38%; left: 50%; font-size: 64px;
+    animation: sad-pop .9s ease forwards;
+  }
+  @keyframes sad-pop {
+    0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+    30% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+    70% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(.9); opacity: 0; }
+  }
+
+  .umlauts { display: flex; gap: 6px; margin-top: 10px; }
+  .umlauts button {
+    width: 38px; padding: 7px 0; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--muted); font-size: 15px; cursor: pointer; font-family: inherit;
+  }
+
+  .feedback { margin-top: 16px; font-size: 14px; line-height: 1.5; }
+  .feedback.ok { color: var(--done); }
+  .feedback.no { color: var(--bad); }
+  .feedback .answer { color: var(--ink); font-weight: 600; }
+  .feedback .note { color: var(--muted); font-size: 12px; display: block; margin-top: 4px; }
+
+  .next {
+    width: 100%; margin-top: 16px; padding: 13px; border-radius: 9px; border: none;
+    background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+
+  .stats { display: flex; gap: 10px; font-size: 11px; color: var(--muted); justify-content: center; margin-bottom: 18px; }
+  .stats b { color: var(--ink); font-weight: 600; }
+
+  .today { display: flex; gap: 10px; margin-bottom: 18px; }
+  .today-stat {
+    flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 10px; text-align: center;
+  }
+  .today-stat b {
+    display: block; font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 22px; font-weight: 800; line-height: 1.2;
+  }
+  .today-stat span { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
+
+  .history { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .history-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin-bottom: 10px;
+  }
+  .history-toggle {
+    font-size: 11px; padding: 6px 10px; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); border-radius: 7px; cursor: pointer; font-family: inherit;
+  }
+  .history-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 12px;
+  }
+  .history-row:last-child { border-bottom: none; }
+  .history-date { color: var(--ink); font-weight: 600; min-width: 56px; }
+  .history-mid { color: var(--muted); flex: 1; text-align: center; }
+  .history-mastered { color: var(--done); font-weight: 600; min-width: 30px; text-align: right; }
+  .history-empty { color: var(--faint); font-size: 12px; padding: 4px 0; }
+
+  .empty { text-align: center; padding: 50px 20px; color: var(--faint); font-size: 14px; line-height: 1.6; }
+
+  .tools { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .tools-row { display: flex; gap: 6px; }
+  .tools button {
+    flex: 1; font-size: 11px; padding: 8px; border: 1px solid var(--line);
+    background: transparent; color: var(--muted); border-radius: 7px; cursor: pointer; font-family: inherit;
+  }
+  textarea {
+    width: 100%; margin-top: 10px; font-size: 12px; padding: 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--ink);
+    font-family: ui-monospace, monospace; resize: vertical;
+  }
+  .note-sm { font-size: 11px; color: var(--faint); margin-top: 10px; line-height: 1.5; }
+
+  .lesson-card {
+    width: 100%; display: flex; align-items: center; gap: 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 12px; cursor: pointer; font-family: inherit;
+    color: inherit; text-align: left;
+  }
+  .lesson-card:hover:not(:disabled) { border-color: var(--muted); }
+  .lesson-card:disabled { opacity: .5; cursor: default; }
+  .lesson-pie {
+    position: relative; width: 52px; height: 52px; border-radius: 50%; flex: 0 0 auto;
+    background: conic-gradient(var(--done) calc(var(--pct, 0) * 1%), var(--panel2) 0);
+  }
+  .lesson-pie-empty { background: var(--panel2); }
+  .lesson-pie-hole { position: absolute; inset: 8px; border-radius: 50%; background: var(--panel); }
+  .lesson-info { flex: 1; min-width: 0; }
+  .lesson-title {
+    font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 15px; margin-bottom: 3px;
+  }
+  .lesson-sub { font-size: 12px; color: var(--muted); }
+  .lesson-arrow { color: var(--faint); font-size: 18px; flex: 0 0 auto; }
+
+  .back-link {
+    background: none; border: none; color: var(--muted); font-size: 12px; cursor: pointer;
+    font-family: inherit; padding: 0; margin-bottom: 16px;
+  }
+  .back-link:hover { color: var(--ink); }
+  .lesson-heading { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .lesson-heading h2 {
+    font-family: 'Bricolage Grotesque', sans-serif; font-size: 17px; font-weight: 700; margin: 0;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="fx-layer" id="fxLayer"></div>
+<div class="wrap">
+  <header>
+    <h1>Wortschatz</h1>
+  </header>
+  <div class="sub">Recognise it, then recall it, then produce it.</div>
+
+  <div id="home-view">
+    <button class="lesson-card" id="lessonCard" type="button">
+      <div class="lesson-pie" id="lessonPie"><div class="lesson-pie-hole"></div></div>
+      <div class="lesson-info">
+        <div class="lesson-title">Today's Vocabulary Lesson</div>
+        <div class="lesson-sub" id="lessonSub">0 / 0 mastered</div>
+      </div>
+      <div class="lesson-arrow">&rarr;</div>
+    </button>
+    <button class="lesson-card" disabled type="button">
+      <div class="lesson-pie lesson-pie-empty"><div class="lesson-pie-hole"></div></div>
+      <div class="lesson-info">
+        <div class="lesson-title">Sentence Structure</div>
+        <div class="lesson-sub">Coming soon</div>
+      </div>
+    </button>
+  </div>
+
+  <div id="lesson-view" class="hidden">
+    <button class="back-link" id="backHome" type="button">&larr; Today's lessons</button>
+    <div class="lesson-heading">
+      <h2>Vocabulary</h2>
+      <span class="sub" style="margin:0" id="levellabel"></span>
+    </div>
+
+    <div class="stagebar">
+      <div id="bar-new" style="background:var(--panel2)"></div>
+      <div id="bar-1" style="background:var(--s1)"></div>
+      <div id="bar-2" style="background:var(--s2)"></div>
+      <div id="bar-3" style="background:var(--s3)"></div>
+      <div id="bar-done" style="background:var(--done)"></div>
+    </div>
+    <div class="stagekey">
+      <span><i class="sw" style="background:var(--s1)"></i>Multiple choice</span>
+      <span><i class="sw" style="background:var(--s2)"></i>Type English</span>
+      <span><i class="sw" style="background:var(--s3)"></i>Type German</span>
+      <span><i class="sw" style="background:var(--done)"></i><b id="donecount">0</b>&nbsp;mastered</span>
+    </div>
+
+    <div class="today" id="todaycard"></div>
+
+    <div class="controls" id="levelchips"></div>
+
+    <div id="stage-area"></div>
+
+    <div class="history">
+      <div class="history-head">
+        <span>History</span>
+        <button class="history-toggle" id="historytoggle">Show</button>
+      </div>
+      <div id="historylist" class="hidden"></div>
+    </div>
+
+    <div class="tools">
+      <div class="tools-row">
+        <button id="export">Export progress</button>
+        <button id="import">Import / add words</button>
+        <button id="reset">Reset progress</button>
+      </div>
+      <textarea id="io" class="hidden" rows="6"></textarea>
+      <div class="note-sm" id="ionote"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------------------------------------------------------
+   VOCABULARY
+   Format: german | english (use / for accepted alternatives) | level
+   Nouns include their article. Add your own via Import.
+---------------------------------------------------------- */
+var RAW = `
+der Mann|man|A1
+die Frau|woman|A1
+das Kind|child|A1
+der Junge|boy|A1
+das Mädchen|girl|A1
+die Familie|family|A1
+der Vater|father|A1
+die Mutter|mother|A1
+der Bruder|brother|A1
+die Schwester|sister|A1
+die Eltern|parents|A1
+der Freund|friend|A1
+der Name|name|A1
+das Haus|house|A1
+die Wohnung|apartment/flat|A1
+das Zimmer|room|A1
+die Küche|kitchen|A1
+das Bad|bathroom|A1
+die Tür|door|A1
+das Fenster|window|A1
+der Tisch|table|A1
+der Stuhl|chair|A1
+das Bett|bed|A1
+die Lampe|lamp|A1
+der Schrank|cupboard/wardrobe|A1
+der Garten|garden|A1
+die Straße|street|A1
+die Stadt|city/town|A1
+das Land|country|A1
+das Dorf|village|A1
+der Weg|way/path|A1
+der Platz|place/square|A1
+das Wasser|water|A1
+das Brot|bread|A1
+die Milch|milk|A1
+der Kaffee|coffee|A1
+der Tee|tea|A1
+das Bier|beer|A1
+der Wein|wine|A1
+das Fleisch|meat|A1
+der Fisch|fish|A1
+das Gemüse|vegetables|A1
+das Obst|fruit|A1
+der Apfel|apple|A1
+die Kartoffel|potato|A1
+der Käse|cheese|A1
+das Ei|egg|A1
+der Zucker|sugar|A1
+das Salz|salt|A1
+das Essen|food/meal|A1
+das Frühstück|breakfast|A1
+das Mittagessen|lunch|A1
+das Abendessen|dinner|A1
+der Tag|day|A1
+die Nacht|night|A1
+der Morgen|morning|A1
+der Abend|evening|A1
+die Woche|week|A1
+der Monat|month|A1
+das Jahr|year|A1
+die Stunde|hour|A1
+die Minute|minute|A1
+die Zeit|time|A1
+die Uhr|clock/watch|A1
+heute|today|A1
+morgen|tomorrow|A1
+gestern|yesterday|A1
+jetzt|now|A1
+immer|always|A1
+nie|never|A1
+oft|often|A1
+manchmal|sometimes|A1
+der Montag|Monday|A1
+der Dienstag|Tuesday|A1
+der Mittwoch|Wednesday|A1
+der Donnerstag|Thursday|A1
+der Freitag|Friday|A1
+der Samstag|Saturday|A1
+der Sonntag|Sunday|A1
+sein|to be|A1
+haben|to have|A1
+werden|to become|A1
+gehen|to go|A1
+kommen|to come|A1
+machen|to do/to make|A1
+sagen|to say|A1
+sprechen|to speak|A1
+sehen|to see|A1
+hören|to hear|A1
+essen|to eat|A1
+trinken|to drink|A1
+schlafen|to sleep|A1
+wohnen|to live/to reside|A1
+arbeiten|to work|A1
+lernen|to learn|A1
+lesen|to read|A1
+schreiben|to write|A1
+kaufen|to buy|A1
+fahren|to drive/to travel|A1
+laufen|to run/to walk|A1
+spielen|to play|A1
+geben|to give|A1
+nehmen|to take|A1
+finden|to find|A1
+suchen|to search/to look for|A1
+brauchen|to need|A1
+wissen|to know (a fact)|A1
+kennen|to know (be familiar with)|A1
+denken|to think|A1
+fragen|to ask|A1
+antworten|to answer|A1
+helfen|to help|A1
+lieben|to love|A1
+mögen|to like|A1
+wollen|to want|A1
+können|to be able to/can|A1
+müssen|to have to/must|A1
+dürfen|to be allowed to|A1
+sollen|should/ought to|A1
+gut|good|A1
+schlecht|bad|A1
+groß|big/tall|A1
+klein|small|A1
+neu|new|A1
+alt|old|A1
+jung|young|A1
+schön|beautiful/nice|A1
+hässlich|ugly|A1
+lang|long|A1
+kurz|short|A1
+schnell|fast|A1
+langsam|slow|A1
+warm|warm|A1
+kalt|cold|A1
+heiß|hot|A1
+teuer|expensive|A1
+billig|cheap|A1
+richtig|correct/right|A1
+falsch|wrong/false|A1
+leicht|easy/light|A1
+schwer|difficult/heavy|A1
+viel|much/a lot|A1
+wenig|little/few|A1
+glücklich|happy|A1
+traurig|sad|A1
+müde|tired|A1
+krank|sick/ill|A1
+gesund|healthy|A1
+rot|red|A1
+blau|blue|A1
+grün|green|A1
+gelb|yellow|A1
+schwarz|black|A1
+weiß|white|A1
+braun|brown|A1
+grau|grey|A1
+die Schule|school|A1
+der Lehrer|teacher|A1
+der Schüler|pupil/student|A1
+das Buch|book|A1
+das Wort|word|A1
+die Frage|question|A1
+die Antwort|answer|A1
+die Sprache|language|A1
+das Geld|money|A1
+der Preis|price|A1
+das Auto|car|A1
+der Zug|train|A1
+der Bus|bus|A1
+das Fahrrad|bicycle|A1
+das Flugzeug|airplane|A1
+der Hund|dog|A1
+die Katze|cat|A1
+der Vogel|bird|A1
+der Baum|tree|A1
+die Blume|flower|A1
+die Sonne|sun|A1
+der Regen|rain|A1
+der Schnee|snow|A1
+das Wetter|weather|A1
+der Wind|wind|A1
+die Arbeit|work/job|A2
+der Beruf|profession|A2
+die Firma|company|A2
+der Chef|boss|A2
+der Kollege|colleague|A2
+das Büro|office|A2
+der Termin|appointment|A2
+die Besprechung|meeting|A2
+der Vertrag|contract|A2
+die Rechnung|invoice/bill|A2
+die Erfahrung|experience|A2
+die Ausbildung|training/education|A2
+das Studium|studies|A2
+die Universität|university|A2
+die Prüfung|exam|A2
+das Ergebnis|result|A2
+der Erfolg|success|A2
+das Problem|problem|A2
+die Lösung|solution|A2
+die Möglichkeit|possibility|A2
+die Entscheidung|decision|A2
+der Grund|reason|A2
+das Ziel|goal/aim|A2
+der Plan|plan|A2
+die Idee|idea|A2
+die Meinung|opinion|A2
+der Vorschlag|suggestion|A2
+die Regel|rule|A2
+das Gesetz|law|A2
+der Staat|state|A2
+die Regierung|government|A2
+die Politik|politics|A2
+die Gesellschaft|society|A2
+die Umwelt|environment|A2
+die Natur|nature|A2
+die Gesundheit|health|A2
+die Krankheit|illness|A2
+der Arzt|doctor|A2
+das Krankenhaus|hospital|A2
+die Apotheke|pharmacy|A2
+das Medikament|medication|A2
+der Schmerz|pain|A2
+der Körper|body|A2
+der Kopf|head|A2
+die Hand|hand|A2
+der Fuß|foot|A2
+das Auge|eye|A2
+das Ohr|ear|A2
+das Herz|heart|A2
+die Reise|journey/trip|A2
+der Urlaub|vacation/holiday|A2
+das Hotel|hotel|A2
+der Flughafen|airport|A2
+der Bahnhof|train station|A2
+die Fahrkarte|ticket|A2
+das Gepäck|luggage|A2
+die Grenze|border|A2
+der Ausweis|ID card|A2
+die Versicherung|insurance|A2
+die Miete|rent|A2
+die Steuer|tax|A2
+das Konto|account|A2
+die Bank|bank|A2
+der Markt|market|A2
+das Geschäft|shop/business|A2
+der Kunde|customer|A2
+das Angebot|offer|A2
+die Werbung|advertising|A2
+die Nachricht|message/news|A2
+die Zeitung|newspaper|A2
+das Fernsehen|television|A2
+der Computer|computer|A2
+das Handy|mobile phone|A2
+das Internet|internet|A2
+die Musik|music|A2
+der Film|movie/film|A2
+das Bild|picture|A2
+die Kunst|art|A2
+die Geschichte|history/story|A2
+das Beispiel|example|A2
+der Unterschied|difference|A2
+die Bedeutung|meaning|A2
+die Wahrheit|truth|A2
+das Gefühl|feeling|A2
+die Angst|fear|A2
+die Hoffnung|hope|A2
+die Liebe|love|A2
+das Glück|luck/happiness|A2
+die Ruhe|calm/quiet|A2
+verstehen|to understand|A2
+erklären|to explain|A2
+zeigen|to show|A2
+bringen|to bring|A2
+holen|to fetch|A2
+tragen|to carry/to wear|A2
+setzen|to set/to put|A2
+stellen|to place|A2
+legen|to lay/to put down|A2
+bleiben|to stay|A2
+warten|to wait|A2
+beginnen|to begin|A2
+anfangen|to start|A2
+aufhören|to stop|A2
+beenden|to finish|A2
+versuchen|to try|A2
+schaffen|to manage/to create|A2
+gewinnen|to win|A2
+verlieren|to lose|A2
+vergessen|to forget|A2
+erinnern|to remind/to remember|A2
+entscheiden|to decide|A2
+wählen|to choose/to vote|A2
+ändern|to change|A2
+verbessern|to improve|A2
+benutzen|to use|A2
+öffnen|to open|A2
+schließen|to close|A2
+treffen|to meet|A2
+besuchen|to visit|A2
+einladen|to invite|A2
+danken|to thank|A2
+entschuldigen|to apologise/to excuse|A2
+gefallen|to please/to appeal to|A2
+gehören|to belong|A2
+bestellen|to order|A2
+bezahlen|to pay|A2
+kosten|to cost|A2
+verdienen|to earn|A2
+sparen|to save (money)|A2
+ausgeben|to spend|A2
+wichtig|important|A2
+möglich|possible|A2
+nötig|necessary|A2
+sicher|safe/certain|A2
+gefährlich|dangerous|A2
+ruhig|calm/quiet|A2
+laut|loud|A2
+leise|quiet/soft|A2
+sauber|clean|A2
+schmutzig|dirty|A2
+voll|full|A2
+leer|empty|A2
+früh|early|A2
+spät|late|A2
+zufrieden|satisfied|A2
+freundlich|friendly|A2
+höflich|polite|A2
+ehrlich|honest|A2
+faul|lazy|A2
+fleißig|hard-working|A2
+bereit|ready|A2
+frei|free|A2
+öffentlich|public|A2
+privat|private|A2
+die Entwicklung|development|B1
+die Veränderung|change|B1
+die Erfahrung machen|to gain experience|B1
+der Zusammenhang|connection/context|B1
+die Voraussetzung|prerequisite|B1
+die Auswirkung|effect/impact|B1
+die Folge|consequence|B1
+der Vorteil|advantage|B1
+der Nachteil|disadvantage|B1
+die Verantwortung|responsibility|B1
+die Bedingung|condition|B1
+die Anforderung|requirement|B1
+die Fähigkeit|ability|B1
+die Kenntnis|knowledge/skill|B1
+die Leistung|performance/achievement|B1
+der Aufwand|effort/expense|B1
+die Vorbereitung|preparation|B1
+die Durchführung|implementation|B1
+die Untersuchung|investigation/examination|B1
+die Forschung|research|B1
+die Wissenschaft|science|B1
+die Technik|technology|B1
+die Wirtschaft|economy|B1
+die Konkurrenz|competition|B1
+das Unternehmen|company/enterprise|B1
+die Verwaltung|administration|B1
+die Behörde|authority/agency|B1
+der Antrag|application|B1
+die Genehmigung|permit/approval|B1
+die Unterlage|document|B1
+der Nachweis|proof/evidence|B1
+die Frist|deadline|B1
+die Verpflichtung|obligation|B1
+das Recht|right/law|B1
+die Pflicht|duty|B1
+der Schaden|damage|B1
+der Vorwurf|accusation|B1
+die Beschwerde|complaint|B1
+der Streit|argument/dispute|B1
+die Einigung|agreement|B1
+der Kompromiss|compromise|B1
+die Beziehung|relationship|B1
+das Verhalten|behaviour|B1
+die Gewohnheit|habit|B1
+die Erziehung|upbringing|B1
+die Bildung|education|B1
+die Erlaubnis|permission|B1
+die Sorge|worry/concern|B1
+die Erwartung|expectation|B1
+der Eindruck|impression|B1
+die Überzeugung|conviction|B1
+der Zweifel|doubt|B1
+das Vertrauen|trust|B1
+die Rücksicht|consideration|B1
+die Aufmerksamkeit|attention|B1
+die Geduld|patience|B1
+die Neugier|curiosity|B1
+der Zufall|coincidence|B1
+die Gelegenheit|opportunity|B1
+die Absicht|intention|B1
+der Zweck|purpose|B1
+der Vorgang|process/procedure|B1
+die Maßnahme|measure/action|B1
+die Verbindung|connection|B1
+der Bereich|area/field|B1
+der Zustand|condition/state|B1
+die Menge|amount/crowd|B1
+der Anteil|share/proportion|B1
+die Steigerung|increase|B1
+die Senkung|reduction|B1
+der Durchschnitt|average|B1
+entwickeln|to develop|B1
+erreichen|to reach/to achieve|B1
+erhalten|to receive/to maintain|B1
+erwarten|to expect|B1
+vermuten|to suspect/to assume|B1
+behaupten|to claim|B1
+beweisen|to prove|B1
+zweifeln|to doubt|B1
+überzeugen|to convince|B1
+empfehlen|to recommend|B1
+verlangen|to demand|B1
+verzichten|to do without/to renounce|B1
+vermeiden|to avoid|B1
+verhindern|to prevent|B1
+ermöglichen|to enable|B1
+erlauben|to allow|B1
+verbieten|to forbid|B1
+zwingen|to force|B1
+beschließen|to decide/to resolve|B1
+vereinbaren|to agree/to arrange|B1
+verschieben|to postpone|B1
+erledigen|to take care of/to complete|B1
+bearbeiten|to process/to edit|B1
+prüfen|to check/to examine|B1
+vergleichen|to compare|B1
+unterscheiden|to distinguish|B1
+beschreiben|to describe|B1
+betonen|to emphasise|B1
+erwähnen|to mention|B1
+berichten|to report|B1
+mitteilen|to inform/to communicate|B1
+beraten|to advise|B1
+unterstützen|to support|B1
+sich beteiligen|to participate|B1
+sich bewerben|to apply|B1
+sich beschweren|to complain|B1
+sich gewöhnen|to get used to|B1
+sich interessieren|to be interested|B1
+sich kümmern|to take care of|B1
+sich verhalten|to behave|B1
+sich entwickeln|to develop (oneself)|B1
+sich lohnen|to be worth it|B1
+sich weigern|to refuse|B1
+auffallen|to stand out/to be noticeable|B1
+zunehmen|to increase|B1
+abnehmen|to decrease/to lose weight|B1
+bestehen|to consist/to pass (exam)|B1
+gelingen|to succeed|B1
+scheitern|to fail|B1
+wirken|to have an effect/to seem|B1
+beeinflussen|to influence|B1
+zusätzlich|additional|B1
+gleichzeitig|simultaneous|B1
+ausführlich|detailed|B1
+allgemein|general|B1
+eigentlich|actually|B1
+tatsächlich|in fact/actually|B1
+vermutlich|presumably|B1
+wahrscheinlich|probably|B1
+unbedingt|absolutely|B1
+plötzlich|suddenly|B1
+regelmäßig|regular|B1
+gelegentlich|occasional|B1
+zuverlässig|reliable|B1
+selbstständig|independent|B1
+erfolgreich|successful|B1
+erforderlich|required|B1
+zuständig|responsible/in charge|B1
+geeignet|suitable|B1
+üblich|usual/customary|B1
+deutlich|clear/distinct|B1
+ähnlich|similar|B1
+unterschiedlich|different|B1
+umfangreich|extensive|B1
+knapp|scarce/tight|B1
+dringend|urgent|B1
+vorläufig|provisional|B1
+endgültig|final|B1
+
+-- A1: numbers --
+null|zero|A1
+eins|one|A1
+zwei|two|A1
+drei|three|A1
+vier|four|A1
+fünf|five|A1
+sechs|six|A1
+sieben|seven|A1
+acht|eight|A1
+neun|nine|A1
+zehn|ten|A1
+elf|eleven|A1
+zwölf|twelve|A1
+zwanzig|twenty|A1
+dreißig|thirty|A1
+vierzig|forty|A1
+fünfzig|fifty|A1
+hundert|hundred|A1
+tausend|thousand|A1
+
+-- A1: question words --
+was|what|A1
+wer|who|A1
+wo|where|A1
+wann|when|A1
+warum|why|A1
+wie|how|A1
+welche|which|A1
+wieviel|how much/how many|A1
+woher|where from|A1
+wohin|where to|A1
+
+-- A1: seasons and directions --
+der Frühling|spring|A1
+der Sommer|summer|A1
+der Herbst|autumn/fall|A1
+der Winter|winter|A1
+links|left|A1
+rechts|right|A1
+geradeaus|straight ahead|A1
+oben|above/up|A1
+unten|below/down|A1
+hier|here|A1
+dort|there|A1
+
+-- A1: clothing --
+die Kleidung|clothing|A1
+das Hemd|shirt|A1
+die Hose|trousers/pants|A1
+der Rock|skirt|A1
+die Jacke|jacket|A1
+der Schuh|shoe|A1
+der Mantel|coat|A1
+die Mütze|cap|A1
+der Hut|hat|A1
+die Socke|sock|A1
+der Handschuh|glove|A1
+
+-- A1: body --
+das Bein|leg|A1
+der Finger|finger|A1
+die Nase|nose|A1
+der Mund|mouth|A1
+das Haar|hair|A1
+der Zahn|tooth|A1
+der Arm|arm|A1
+der Rücken|back|A1
+der Bauch|stomach/belly|A1
+
+-- A1: family --
+der Onkel|uncle|A1
+die Tante|aunt|A1
+der Cousin|cousin (male)|A1
+die Cousine|cousin (female)|A1
+der Enkel|grandson|A1
+die Enkelin|granddaughter|A1
+der Großvater|grandfather|A1
+die Großmutter|grandmother|A1
+die Großeltern|grandparents|A1
+
+-- A1: adverbs of degree and frequency --
+sehr|very|A1
+ziemlich|quite/rather|A1
+ganz|completely/quite|A1
+genug|enough|A1
+fast|almost|A1
+ungefähr|approximately|A1
+besonders|especially|A1
+wieder|again|A1
+noch|still/yet|A1
+schon|already|A1
+nur|only|A1
+auch|also/too|A1
+
+-- A1: everyday things --
+die Tasche|bag|A1
+der Rucksack|backpack|A1
+der Schlüssel|key|A1
+der Regenschirm|umbrella|A1
+die Brille|glasses|A1
+das Handtuch|towel|A1
+die Seife|soap|A1
+die Zahnbürste|toothbrush|A1
+
+-- A1: places in town --
+die Kirche|church|A1
+das Rathaus|town hall|A1
+die Bibliothek|library|A1
+das Museum|museum|A1
+das Kino|cinema|A1
+das Theater|theatre|A1
+der Park|park|A1
+die Brücke|bridge|A1
+der Supermarkt|supermarket|A1
+das Restaurant|restaurant|A1
+das Café|café|A1
+
+-- A1: weather --
+die Wolke|cloud|A1
+der Sturm|storm|A1
+das Gewitter|thunderstorm|A1
+der Nebel|fog|A1
+der Himmel|sky|A1
+
+-- A1: hobbies --
+der Sport|sport|A1
+schwimmen|to swim|A1
+tanzen|to dance|A1
+singen|to sing|A1
+malen|to paint/draw|A1
+kochen|to cook|A1
+backen|to bake|A1
+wandern|to hike|A1
+reisen|to travel|A1
+fotografieren|to photograph|A1
+
+-- A2: professions --
+der Ingenieur|engineer|A2
+die Krankenschwester|nurse|A2
+der Polizist|police officer|A2
+der Koch|cook/chef|A2
+der Kellner|waiter|A2
+der Friseur|hairdresser|A2
+der Rechtsanwalt|lawyer|A2
+der Verkäufer|salesperson|A2
+der Bäcker|baker|A2
+der Elektriker|electrician|A2
+
+-- A2: household and cooking --
+putzen|to clean|A2
+waschen|to wash|A2
+aufräumen|to tidy up|A2
+bügeln|to iron|A2
+spülen|to wash dishes|A2
+staubsaugen|to vacuum|A2
+schneiden|to cut|A2
+braten|to fry/roast|A2
+rühren|to stir|A2
+mischen|to mix|A2
+würzen|to season|A2
+
+-- A2: feelings --
+die Wut|anger|A2
+der Ärger|annoyance|A2
+die Freude|joy|A2
+die Überraschung|surprise|A2
+die Langeweile|boredom|A2
+die Eifersucht|jealousy|A2
+die Einsamkeit|loneliness|A2
+der Stolz|pride|A2
+die Scham|shame|A2
+
+-- A2: technology --
+die Tastatur|keyboard|A2
+der Bildschirm|screen|A2
+der Drucker|printer|A2
+die Software|software|A2
+die App|app|A2
+das Passwort|password|A2
+die Datei|file|A2
+der Ordner|folder|A2
+hochladen|to upload|A2
+herunterladen|to download|A2
+speichern|to save|A2
+
+-- A2: travel --
+der Reisepass|passport|A2
+das Visum|visa|A2
+die Ankunft|arrival|A2
+die Abfahrt|departure|A2
+der Aufenthalt|stay|A2
+die Unterkunft|accommodation|A2
+
+-- A2: adjectives --
+sportlich|athletic|A2
+modern|modern|A2
+altmodisch|old-fashioned|A2
+praktisch|practical|A2
+bequem|comfortable|A2
+unbequem|uncomfortable|A2
+spannend|exciting|A2
+langweilig|boring|A2
+lustig|funny|A2
+ernst|serious|A2
+mutig|brave|A2
+ängstlich|fearful|A2
+neugierig|curious|A2
+geduldig|patient|A2
+ungeduldig|impatient|A2
+
+-- A2: verbs --
+einkaufen|to shop|A2
+anrufen|to call (phone)|A2
+zurückrufen|to call back|A2
+schicken|to send|A2
+empfangen|to receive|A2
+packen|to pack|A2
+auspacken|to unpack|A2
+umziehen|to move (house)|A2
+heiraten|to marry|A2
+sich verlieben|to fall in love|A2
+sich trennen|to separate|A2
+sich scheiden lassen|to get divorced|A2
+einmal|once|A2
+zweimal|twice|A2
+
+-- B1: environment --
+der Klimawandel|climate change|B1
+die Erderwärmung|global warming|B1
+die Nachhaltigkeit|sustainability|B1
+der Umweltschutz|environmental protection|B1
+die Ressource|resource|B1
+die Energie|energy|B1
+erneuerbar|renewable|B1
+der Müll|waste/rubbish|B1
+recyceln|to recycle|B1
+die Emission|emission|B1
+
+-- B1: politics and economy --
+die Wahl|election|B1
+die Partei|(political) party|B1
+der Abgeordnete|member of parliament|B1
+die Demokratie|democracy|B1
+die Verfassung|constitution|B1
+die Inflation|inflation|B1
+die Arbeitslosigkeit|unemployment|B1
+das Einkommen|income|B1
+die Armut|poverty|B1
+der Wohlstand|prosperity|B1
+
+-- B1: education --
+die Vorlesung|lecture|B1
+das Seminar|seminar|B1
+die Hausaufgabe|homework|B1
+die Note|grade|B1
+das Zeugnis|report card/certificate|B1
+das Stipendium|scholarship|B1
+die Fakultät|faculty|B1
+die Abschlussarbeit|thesis|B1
+
+-- B1: media --
+die Meinungsfreiheit|freedom of speech|B1
+die Zensur|censorship|B1
+die Quelle|source|B1
+die Berichterstattung|reporting/coverage|B1
+die Öffentlichkeit|public|B1
+das Vorurteil|prejudice|B1
+die Toleranz|tolerance|B1
+
+-- B1: abstract nouns --
+die Herausforderung|challenge|B1
+die Chance|chance/opportunity|B1
+das Risiko|risk|B1
+der Nutzen|benefit/use|B1
+die Grundlage|basis/foundation|B1
+der Aspekt|aspect|B1
+die Perspektive|perspective|B1
+der Standpunkt|point of view|B1
+die Alternative|alternative|B1
+die Konsequenz|consequence|B1
+die Tendenz|tendency|B1
+das Prinzip|principle|B1
+die Struktur|structure|B1
+das System|system|B1
+die Funktion|function|B1
+die Rolle|role|B1
+
+-- B1: verbs --
+sich auseinandersetzen|to deal with/engage with|B1
+sich anpassen|to adapt|B1
+sich orientieren|to orient oneself|B1
+gestalten|to design/shape|B1
+fördern|to promote|B1
+unterdrücken|to suppress|B1
+beitragen|to contribute|B1
+hinweisen|to point out|B1
+sich beziehen|to refer to|B1
+überprüfen|to verify|B1
+gewährleisten|to ensure|B1
+sich auszeichnen|to distinguish oneself|B1
+gelten|to apply/be valid|B1
+betreffen|to concern/affect|B1
+sich richten nach|to go by/depend on|B1
+
+-- B1: adjectives --
+nachhaltig|sustainable|B1
+effektiv|effective|B1
+effizient|efficient|B1
+flexibel|flexible|B1
+konkret|concrete|B1
+abstrakt|abstract|B1
+komplex|complex|B1
+kompliziert|complicated|B1
+eindeutig|clear/unambiguous|B1
+widersprüchlich|contradictory|B1
+konsequent|consistent|B1
+angemessen|appropriate|B1
+ausreichend|sufficient|B1
+überflüssig|superfluous|B1
+wesentlich|essential|B1
+entscheidend|decisive|B1
+vielfältig|diverse|B1
+individuell|individual|B1
+gemeinsam|common/joint|B1
+gegenseitig|mutual|B1
+freiwillig|voluntary|B1
+verpflichtend|mandatory|B1
+`;
+
+/* --------------------------------------------------------- */
+
+var STORE_KEY = "wortschatz.v1";
+var STAGE_LABEL = { 1: "Multiple choice", 2: "German \u2192 English", 3: "English \u2192 German" };
+
+var LESSON_SIZE = 30;
+var words = [], progress = {}, dayLog = {}, levelFilter = "all";
+var dailyLesson = { date: null, ids: [] };
+var current = null, answered = false, canSave = true;
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function dateKey(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function formatDate(dk) {
+  var p = dk.split("-");
+  var d = new Date(+p[0], +p[1] - 1, +p[2]);
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return months[d.getMonth()] + " " + d.getDate();
+}
+
+function parseRaw(text) {
+  var out = [];
+  text.split("\n").forEach(function (line) {
+    line = line.trim();
+    if (!line || line.indexOf("|") < 0) return;
+    var p = line.split("|");
+    var de = p[0].trim(), en = (p[1] || "").trim(), lv = (p[2] || "A1").trim().toUpperCase();
+    if (!de || !en) return;
+    out.push({ id: de.toLowerCase(), de: de, en: en, level: lv });
+  });
+  return out;
+}
+
+function load() {
+  words = parseRaw(RAW);
+  try {
+    var s = localStorage.getItem(STORE_KEY);
+    if (s) {
+      var d = JSON.parse(s);
+      progress = d.progress || {};
+      dayLog = d.history || {};
+      dailyLesson = d.lesson || { date: null, ids: [] };
+      if (d.custom) {
+        var extra = parseRaw(d.custom);
+        var seen = {};
+        words.forEach(function (w) { seen[w.id] = 1; });
+        extra.forEach(function (w) { if (!seen[w.id]) { words.push(w); seen[w.id] = 1; } });
+      }
+      if (d.levelFilter) levelFilter = d.levelFilter;
+    }
+  } catch (e) { canSave = false; }
+  ensureDailyLesson();
+}
+
+function ensureDailyLesson() {
+  var dk = dateKey();
+  if (dailyLesson.date === dk && dailyLesson.ids && dailyLesson.ids.length) return;
+  var shuffled = words.slice();
+  for (var i = shuffled.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+  }
+  dailyLesson = {
+    date: dk,
+    ids: shuffled.slice(0, Math.min(LESSON_SIZE, shuffled.length)).map(function (w) { return w.id; })
+  };
+  save();
+}
+function save() {
+  if (!canSave) return;
+  try {
+    var prev = {};
+    try { prev = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (e) {}
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      progress: progress, custom: prev.custom || "", levelFilter: levelFilter, history: dayLog, lesson: dailyLesson
+    }));
+  } catch (e) {
+    canSave = false;
+    document.getElementById("ionote").textContent =
+      "This browser is blocking saving. Use Export progress to keep your results.";
+  }
+}
+
+function stageOf(w) {
+  var p = progress[w.id];
+  return p ? p.stage : 1;
+}
+function isMastered(w) { return stageOf(w) > 3; }
+
+function lessonWordsAll() {
+  var idSet = {};
+  dailyLesson.ids.forEach(function (id) { idSet[id] = 1; });
+  return words.filter(function (w) { return idSet[w.id]; });
+}
+function lessonPool() {
+  return lessonWordsAll().filter(function (w) {
+    return levelFilter === "all" || w.level === levelFilter;
+  });
+}
+function lessonProgress() {
+  var lw = lessonWordsAll();
+  var total = lw.length;
+  var mastered = lw.filter(function (w) { return isMastered(w); }).length;
+  return { total: total, mastered: mastered, pct: total ? Math.round(mastered / total * 100) : 0 };
+}
+
+/* --- answer checking --- */
+function normEn(s) {
+  return s.toLowerCase().trim()
+    .replace(/^(to|the|a|an)\s+/, "")
+    .replace(/[^a-z ]/g, "")
+    .replace(/\s+/g, " ");
+}
+function normDe(s) {
+  return s.toLowerCase().trim()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .replace(/[^a-z ]/g, "")
+    .replace(/\s+/g, " ");
+}
+function enVariants(en) { return en.split("/").map(normEn); }
+function stripArticle(de) { return de.replace(/^(der|die|das)\s+/i, ""); }
+
+function checkEnglish(input, w) {
+  var got = normEn(input);
+  if (!got) return false;
+  return enVariants(w.en).indexOf(got) >= 0;
+}
+function checkGerman(input, w) {
+  var got = normDe(input), want = normDe(w.de), wantBare = normDe(stripArticle(w.de));
+  if (!got) return { ok: false };
+  if (got === want) return { ok: true };
+  if (got === wantBare) {
+    var art = (w.de.match(/^(der|die|das)\b/i) || [])[0];
+    return { ok: true, note: art ? "Correct \u2014 remember the article: " + art + " " + stripArticle(w.de) : null };
+  }
+  // wrong article but right noun
+  var m = got.match(/^(der|die|das)\s+(.*)$/);
+  if (m && m[2] === wantBare) {
+    return { ok: false, note: "Right word, wrong article." };
+  }
+  return { ok: false };
+}
+
+/* --- pick next card --- */
+function pickNext() {
+  var avail = lessonPool().filter(function (w) { return !isMastered(w); });
+  if (!avail.length) return null;
+  // weight toward lower stages so new words keep entering, but mix in review
+  var byStage = { 1: [], 2: [], 3: [] };
+  avail.forEach(function (w) { byStage[stageOf(w)].push(w); });
+  var bag = [];
+  [1, 2, 3].forEach(function (s) {
+    var weight = s === 1 ? 2 : 3; // slight priority to recall stages
+    byStage[s].forEach(function (w) { for (var i = 0; i < weight; i++) bag.push(w); });
+  });
+  if (!bag.length) return null;
+  return bag[Math.floor(Math.random() * bag.length)];
+}
+
+function distractors(w, n) {
+  var candidates = words.filter(function (x) {
+    return x.id !== w.id && x.level === w.level;
+  });
+  if (candidates.length < n) {
+    candidates = words.filter(function (x) { return x.id !== w.id; });
+  }
+  var out = [], used = {};
+  var guard = 0;
+  while (out.length < n && guard++ < 300 && candidates.length) {
+    var c = candidates[Math.floor(Math.random() * candidates.length)];
+    if (used[c.id]) continue;
+    used[c.id] = 1;
+    out.push(c);
+  }
+  return out;
+}
+
+/* --- rendering --- */
+function renderBar() {
+  var p = lessonPool();
+  var counts = { 1: 0, 2: 0, 3: 0, done: 0 };
+  p.forEach(function (w) {
+    var s = stageOf(w);
+    if (s > 3) counts.done++; else counts[s]++;
+  });
+  var total = p.length || 1;
+  document.getElementById("bar-new").style.width = "0%";
+  document.getElementById("bar-1").style.width = (counts[1] / total * 100) + "%";
+  document.getElementById("bar-2").style.width = (counts[2] / total * 100) + "%";
+  document.getElementById("bar-3").style.width = (counts[3] / total * 100) + "%";
+  document.getElementById("bar-done").style.width = (counts.done / total * 100) + "%";
+  document.getElementById("donecount").textContent = counts.done;
+  document.getElementById("levellabel").textContent = p.length + " words";
+}
+
+function renderChips() {
+  var levels = ["all", "A1", "A2", "B1"];
+  var wrap = document.getElementById("levelchips");
+  var lw = lessonWordsAll();
+  wrap.innerHTML = levels.map(function (l) {
+    var n = l === "all" ? lw.length : lw.filter(function (w) { return w.level === l; }).length;
+    return '<button class="chip' + (levelFilter === l ? " on" : "") + '" data-lv="' + l + '">' +
+      (l === "all" ? "All levels" : l) + ' &middot; ' + n + '</button>';
+  }).join("");
+}
+
+function renderHomeCard() {
+  var lp = lessonProgress();
+  document.getElementById("lessonPie").style.setProperty("--pct", lp.pct);
+  document.getElementById("lessonSub").textContent = lp.mastered + " / " + lp.total + " mastered";
+}
+
+function renderToday() {
+  var dk = dateKey();
+  var h = dayLog[dk] || { attempts: 0, correct: 0, wrong: 0, mastered: 0 };
+  var acc = h.attempts ? Math.round(h.correct / h.attempts * 100) : null;
+  document.getElementById("todaycard").innerHTML =
+    '<div class="today-stat"><b>' + h.attempts + '</b><span>Reviewed today</span></div>' +
+    '<div class="today-stat"><b>' + (acc === null ? "–" : acc + "%") + '</b><span>Accuracy today</span></div>' +
+    '<div class="today-stat"><b>' + h.mastered + '</b><span>Mastered today</span></div>';
+}
+
+function renderHistory() {
+  var wrap = document.getElementById("historylist");
+  var today = dateKey();
+  var days = Object.keys(dayLog).filter(function (dk) { return dk !== today; }).sort().reverse().slice(0, 14);
+  if (!days.length) {
+    wrap.innerHTML = '<div class="history-empty">No previous days yet — come back tomorrow.</div>';
+    return;
+  }
+  wrap.innerHTML = days.map(function (dk) {
+    var h = dayLog[dk];
+    var acc = h.attempts ? Math.round(h.correct / h.attempts * 100) : 0;
+    return '<div class="history-row">' +
+      '<span class="history-date">' + formatDate(dk) + '</span>' +
+      '<span class="history-mid">' + h.attempts + ' reviewed · ' + acc + '% right</span>' +
+      '<span class="history-mastered">+' + h.mastered + '</span>' +
+    '</div>';
+  }).join("");
+}
+
+function renderCard() {
+  var area = document.getElementById("stage-area");
+  current = pickNext();
+  answered = false;
+
+  if (!current) {
+    var p = lessonPool();
+    area.innerHTML = '<div class="empty">' +
+      (p.length ? "Every word in today's lesson at this level is mastered. Switch level to keep going." :
+                  "No words at this level in today's lesson.") +
+      '</div>';
+    renderBar();
+    return;
+  }
+
+  var stage = stageOf(current);
+  var html = '<div class="card stage' + stage + '">' +
+    '<div class="prompt-label"><span>' + STAGE_LABEL[stage] + '</span><span>' + current.level + '</span></div>';
+
+  if (stage === 1) {
+    var opts = distractors(current, 3).concat([current]);
+    for (var i = opts.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+    }
+    html += '<div class="word">' + current.de + '</div>' +
+      '<div class="hint">Which English meaning is right?</div><div class="choices">' +
+      opts.map(function (o) {
+        return '<button class="choice" data-pick="' + o.id.replace(/"/g, "") + '">' + o.en.replace(/\//g, " / ") + '</button>';
+      }).join("") + '</div>';
+  } else if (stage === 2) {
+    html += '<div class="word">' + current.de + '</div>' +
+      '<div class="hint">Type the English meaning.</div>' +
+      '<div class="typerow"><input type="text" id="answer" autocomplete="off" autocapitalize="off" ' +
+      'autocorrect="off" spellcheck="false" placeholder="English\u2026"><button id="submit">Submit</button></div>' +
+      '<button class="skip-btn" id="skip" type="button">Vers\u00e4umen</button>';
+  } else {
+    html += '<div class="word">' + current.en.replace(/\//g, " / ") + '</div>' +
+      '<div class="hint">Type the German word' +
+      (/^(der|die|das)\s/i.test(current.de) ? " \u2014 include the article." : ".") + '</div>' +
+      '<div class="typerow"><input type="text" id="answer" autocomplete="off" autocapitalize="off" ' +
+      'autocorrect="off" spellcheck="false" placeholder="Deutsch\u2026"><button id="submit">Submit</button></div>' +
+      '<div class="umlauts">' +
+        ['ä','ö','ü','ß'].map(function (c) { return '<button data-ins="' + c + '">' + c + '</button>'; }).join("") +
+      '</div>' +
+      '<button class="skip-btn" id="skip" type="button">Versäumen</button>';
+  }
+
+  html += '<div id="feedback"></div></div>';
+  area.innerHTML = html;
+  renderBar();
+
+  var inp = document.getElementById("answer");
+  if (inp) {
+    inp.focus();
+    inp.addEventListener("keyup", function (e) { if (e.key === "Enter") submitTyped(); });
+  }
+}
+
+function logAttempt(correct, justMastered) {
+  var dk = dateKey();
+  var h = dayLog[dk] || { attempts: 0, correct: 0, wrong: 0, mastered: 0 };
+  h.attempts++;
+  if (correct) h.correct++; else h.wrong++;
+  if (justMastered) h.mastered++;
+  dayLog[dk] = h;
+}
+
+function advance(correct) {
+  var p = progress[current.id] || { stage: 1, right: 0, wrong: 0 };
+  var wasMastered = p.stage > 3;
+  if (correct) {
+    p.right++;
+    p.stage = p.stage + 1;
+  } else {
+    p.wrong++;
+    if (p.stage > 1) p.stage = p.stage - 1;
+  }
+  progress[current.id] = p;
+  logAttempt(correct, !wasMastered && p.stage > 3);
+  save();
+  renderToday();
+  renderHomeCard();
+}
+
+function showConfetti() {
+  var layer = document.getElementById("fxLayer");
+  var colors = ["#D4A24C", "#5FA8A0", "#A87FD4", "#6FBF73", "#D9695F", "#F0EEE9"];
+  var frag = document.createDocumentFragment();
+  for (var i = 0; i < 46; i++) {
+    var el = document.createElement("div");
+    el.className = "confetti-piece";
+    var size = 6 + Math.random() * 6;
+    el.style.left = (Math.random() * 100) + "vw";
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.width = size + "px";
+    el.style.height = (size * .4) + "px";
+    el.style.animationDelay = (Math.random() * .15) + "s";
+    el.style.animationDuration = (.9 + Math.random() * .6) + "s";
+    el.style.transform = "rotate(" + Math.floor(Math.random() * 360) + "deg)";
+    frag.appendChild(el);
+  }
+  layer.innerHTML = "";
+  layer.appendChild(frag);
+  clearTimeout(layer._fxTimer);
+  layer._fxTimer = setTimeout(function () { layer.innerHTML = ""; }, 1700);
+}
+
+function showSadFace() {
+  var layer = document.getElementById("fxLayer");
+  layer.innerHTML = '<div class="sad-face">😞</div>';
+  clearTimeout(layer._fxTimer);
+  layer._fxTimer = setTimeout(function () { layer.innerHTML = ""; }, 900);
+}
+
+function showFeedback(correct, extraNote) {
+  var fb = document.getElementById("feedback");
+  var nextStage = correct ? stageOf(current) : null;
+  var msg;
+  if (correct) {
+    var s = progress[current.id].stage;
+    msg = '<div class="feedback ok">Richtig! ' +
+      (s > 3 ? "Mastered \u2014 it won't come back." : "Next time: " + STAGE_LABEL[s] + ".") +
+      (extraNote ? '<span class="note">' + extraNote + '</span>' : "") + '</div>';
+  } else {
+    msg = '<div class="feedback no">Not quite. <span class="answer">' +
+      current.de + ' = ' + current.en.replace(/\//g, " / ") + '</span>' +
+      (extraNote ? '<span class="note">' + extraNote + '</span>' : "") + '</div>';
+  }
+  fb.innerHTML = msg + '<button class="next" id="next">Next word</button>';
+  document.getElementById("next").focus();
+  document.getElementById("next").addEventListener("click", renderCard);
+}
+
+function submitTyped() {
+  if (answered || !current) return;
+  var val = document.getElementById("answer").value;
+  if (!val.trim()) return;
+  answered = true;
+  var stage = stageOf(current);
+  var correct, note = null;
+  if (stage === 2) {
+    correct = checkEnglish(val, current);
+  } else {
+    var r = checkGerman(val, current);
+    correct = r.ok; note = r.note;
+  }
+  document.getElementById("answer").disabled = true;
+  var sb = document.getElementById("submit");
+  if (sb) sb.disabled = true;
+  var skip = document.getElementById("skip");
+  if (skip) skip.disabled = true;
+  advance(correct);
+  if (correct) showConfetti(); else showSadFace();
+  showFeedback(correct, note);
+  renderBar();
+}
+
+function skipTyped() {
+  if (answered || !current) return;
+  answered = true;
+  var ans = document.getElementById("answer");
+  if (ans) ans.disabled = true;
+  var sb = document.getElementById("submit");
+  if (sb) sb.disabled = true;
+  var skip = document.getElementById("skip");
+  if (skip) skip.disabled = true;
+  advance(false);
+  showSadFace();
+  showFeedback(false);
+  renderBar();
+}
+
+/* --- events --- */
+document.getElementById("stage-area").addEventListener("click", function (e) {
+  var ins = e.target.closest("[data-ins]");
+  if (ins) {
+    var inp = document.getElementById("answer");
+    if (inp && !inp.disabled) { inp.value += ins.dataset.ins; inp.focus(); }
+    return;
+  }
+  if (e.target.id === "submit") { submitTyped(); return; }
+  if (e.target.id === "skip") { skipTyped(); return; }
+  var pick = e.target.closest("[data-pick]");
+  if (pick && !answered) {
+    answered = true;
+    var correct = pick.dataset.pick === current.id;
+    Array.prototype.forEach.call(document.querySelectorAll(".choice"), function (b) {
+      b.disabled = true;
+      if (b.dataset.pick === current.id) b.classList.add("right");
+      else if (b === pick) b.classList.add("wrong");
+    });
+    advance(correct);
+    showFeedback(correct);
+    renderBar();
+  }
+});
+
+document.getElementById("levelchips").addEventListener("click", function (e) {
+  var c = e.target.closest("[data-lv]");
+  if (!c) return;
+  levelFilter = c.dataset.lv;
+  save();
+  renderChips();
+  renderCard();
+});
+
+function showHome() {
+  document.getElementById("home-view").classList.remove("hidden");
+  document.getElementById("lesson-view").classList.add("hidden");
+  renderHomeCard();
+}
+function showLesson() {
+  document.getElementById("home-view").classList.add("hidden");
+  document.getElementById("lesson-view").classList.remove("hidden");
+  renderChips();
+  renderCard();
+  renderToday();
+}
+document.getElementById("lessonCard").addEventListener("click", showLesson);
+document.getElementById("backHome").addEventListener("click", showHome);
+
+document.getElementById("historytoggle").addEventListener("click", function () {
+  var el = document.getElementById("historylist");
+  var show = el.classList.contains("hidden");
+  el.classList.toggle("hidden");
+  this.textContent = show ? "Hide" : "Show";
+  if (show) renderHistory();
+});
+
+var io = document.getElementById("io");
+var ionote = document.getElementById("ionote");
+
+document.getElementById("export").addEventListener("click", function () {
+  io.classList.remove("hidden");
+  var prev = {};
+  try { prev = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (e) {}
+  io.value = JSON.stringify({ progress: progress, custom: prev.custom || "", levelFilter: levelFilter, history: dayLog, lesson: dailyLesson });
+  io.select();
+  ionote.textContent = "Copy this text to back up your progress. Paste it into Import to restore.";
+});
+
+document.getElementById("import").addEventListener("click", function () {
+  if (io.classList.contains("hidden")) {
+    io.classList.remove("hidden");
+    io.value = "";
+    io.focus();
+    ionote.innerHTML = "Paste either a backup blob, or new vocabulary lines in the form " +
+      "<code>der Hund|dog|A1</code> (one per line), then press Import again.";
+    return;
+  }
+  var txt = io.value.trim();
+  if (!txt) return;
+  if (txt.charAt(0) === "{") {
+    try {
+      var d = JSON.parse(txt);
+      progress = d.progress || {};
+      dayLog = d.history || {};
+      dailyLesson = d.lesson || { date: null, ids: [] };
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        progress: progress, custom: d.custom || "", levelFilter: d.levelFilter || "all", history: dayLog, lesson: dailyLesson
+      }));
+      load(); renderChips(); renderCard(); renderToday(); renderHomeCard();
+      io.classList.add("hidden");
+      ionote.textContent = "Progress restored.";
+    } catch (e) {
+      ionote.textContent = "That backup text isn't valid. Paste the whole exported block.";
+    }
+  } else {
+    var added = parseRaw(txt);
+    if (!added.length) {
+      ionote.textContent = "No valid lines found. Use the form: der Hund|dog|A1";
+      return;
+    }
+    var prev = {};
+    try { prev = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (e) {}
+    var custom = (prev.custom || "") + "\n" + txt;
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      progress: progress, custom: custom, levelFilter: levelFilter, history: dayLog, lesson: dailyLesson
+    }));
+    load(); renderChips(); renderCard(); renderToday(); renderHomeCard();
+    io.classList.add("hidden");
+    ionote.textContent = "Added " + added.length + " lines. Duplicates were skipped.";
+  }
+});
+
+document.getElementById("reset").addEventListener("click", function () {
+  if (!confirm("Reset all progress? Imported words are kept.")) return;
+  progress = {};
+  save();
+  renderChips();
+  renderCard();
+  renderHomeCard();
+  ionote.textContent = "Progress reset.";
+});
+
+load();
+showHome();
+</script>
+</body>
+</html>
