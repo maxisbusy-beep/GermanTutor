@@ -220,6 +220,17 @@
   .pill.due { background: var(--bad-tint); color: var(--bad); border-color: transparent; }
   .pill.done { background: var(--done-tint); color: var(--done); border-color: transparent; }
 
+  /* Slot chips: what a lesson is made of, split so review can never read as
+     new material the learner has not seen before. */
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .chip {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--radius-full);
+    background: var(--surface-2); color: var(--muted); white-space: nowrap;
+  }
+  .chip.chip-new { background: rgba(124,108,240,.16); color: var(--primary); }
+  .chip.chip-review { background: rgba(167,139,250,.16); color: var(--s3); }
+  .chip-note { flex: 1 0 100%; font-size: 11px; color: var(--faint); }
+
   /* ===== SECTION: STATUS STRIP / STREAK / LEVEL ===== */
   .topstrip { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-5); }
   .stat-box {
@@ -233,6 +244,25 @@
   }
   .stat-box span { font-size: 9.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
   .stat-box.flame b { color: var(--s1); }
+  /* Secondary line: the most recent real figure, so a box that is legitimately
+     empty at the start of a day still says something true. */
+  .stat-box i { display: block; font-size: 9.5px; font-style: normal; color: var(--muted); margin-top: 3px; }
+  .stat-box b.muted { color: var(--faint); }
+
+  /* ===== SECTION: LEARNING-STATE BREAKDOWN ===== */
+  /* Mastery takes three correct answers on three separate days, so it is the
+     LAST thing to move. This bar shows the other three states as well, which is
+     what stops a good first session from reading as zero progress. */
+  .split { margin: calc(-1 * var(--sp-3)) 0 var(--sp-5); }
+  .split-bar {
+    display: flex; height: 8px; border-radius: var(--radius-full);
+    overflow: hidden; background: var(--surface-2);
+  }
+  .split-bar span { display: block; height: 100%; transition: width .5s var(--ease); }
+  .split-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+  .split-key b { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+  .split-key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .split-key em { font-style: normal; font-weight: 700; color: var(--ink); }
 
   .levelbar { height: 6px; border-radius: var(--radius-full); background: var(--surface-2); overflow: hidden; margin-top: 8px; }
   .levelbar div { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .5s var(--ease); }
@@ -260,7 +290,33 @@
   .cal-cell.studied { cursor: pointer; color: #fff; border-color: transparent; font-weight: 600; }
   .cal-cell.studied:hover { transform: scale(1.08); box-shadow: var(--shadow-md); z-index: 1; }
   .cal-cell.today { box-shadow: 0 0 0 2px var(--primary); }
+  .cal-cell.future { cursor: pointer; background: transparent; border-style: dashed; color: var(--faint); }
+  .cal-cell.future:hover { border-color: var(--border-strong); color: var(--ink); }
+  /* Not started: a lesson was drawn up for that date and never worked on.
+     Deliberately neutral, not red — the app writes a plan the moment the home
+     screen renders, so this state can be reached by opening the app and
+     nothing else. Blaming the learner for it would be wrong. */
+  .cal-cell.notstarted { border: 1px dashed var(--border-strong); color: var(--faint); }
+  .cal-cell.notstarted:hover { border-color: var(--muted); color: var(--muted); }
+  /* Expired: still there, still readable, visibly out of play. */
+  .cal-cell.expired { border: 1px dashed var(--border-strong); background: var(--surface-2); color: var(--faint); opacity: .6; }
+  .cal-cell.expired:hover { opacity: .9; }
+  .cal-cell.partial::after {
+    content: ''; position: absolute; bottom: 4px; width: 4px; height: 4px;
+    border-radius: 50%; background: var(--s1);
+  }
+  .cal-cell { position: relative; }
   .cal-pct { font-size: 8.5px; opacity: .85; font-weight: 600; }
+  .lesson-state {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    padding: 4px 9px; border-radius: var(--radius-full); margin-bottom: var(--sp-3);
+  }
+  .ls-done { background: var(--done-tint); color: var(--done); }
+  .ls-partial { background: rgba(227,165,75,.16); color: var(--s1); }
+  .ls-notstarted { background: var(--surface-2); color: var(--muted); }
+  .ls-expired { background: var(--surface-2); color: var(--faint); }
+  .ls-today { background: rgba(124,108,240,.16); color: var(--primary); }
+  .ls-future { background: var(--surface-2); color: var(--faint); }
   .cal-legend { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--faint); margin-top: var(--sp-3); justify-content: flex-end; }
   .cal-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 
@@ -637,6 +693,7 @@
   <!-- ===== SECTION: HOME VIEW ===== -->
   <div id="home-view">
     <div class="topstrip" id="topstrip"></div>
+    <div class="split" id="split"></div>
     <div id="levelCard"></div>
 
     <div class="section-label">Today's lessons</div>
@@ -652,7 +709,7 @@
     </div>
     <div class="cal-grid" id="calGrid"></div>
     <div class="cal-legend">
-      <span>Mastery</span>
+      <span>% correct that day</span>
       <i style="background:var(--surface-2);border:1px solid var(--border)"></i>
       <i style="background:rgba(52,211,153,.3)"></i>
       <i style="background:rgba(52,211,153,.6)"></i>
@@ -943,7 +1000,8 @@ function speakBtn(text, cls) {
    SECTION: VOCABULARY DATA
    Format: german | english (use / for accepted alternatives) | level
    A "-- Theme --" comment line tags every word beneath it with that theme.
-   Themes drive deck ordering and scenario decks. Add your own via Import.
+   Themes drive the introduction order and the scenario decks. Add your own
+   via Import.
    ========================================================================= */
 var RAW = `
 der Mann|man|A1
@@ -2764,8 +2822,14 @@ var WRITING_PROMPTS = [
 /* =========================================================================
    SECTION: STATE, STORAGE, MIGRATION
    ========================================================================= */
-var STORE_KEY = "wortschatz.v2";
+/* Each schema version gets its OWN key, and the previous one is never touched
+   again. That is what v1 -> v2 did, and it is worth keeping: if a v3 upgrade
+   ever goes wrong, the untouched v2 blob is still sitting in the browser, so
+   the fix is to delete the v3 key rather than to recover from a backup. */
+var STORE_KEY = "wortschatz.v3";
+var V2_KEY = "wortschatz.v2";
 var LEGACY_KEY = "wortschatz.v1";
+var STATE_VERSION = 3;
 var LESSON_SIZE = 30;
 var LEVEL_RANK = { A1: 0, A2: 1, B1: 2 };
 var TRACKS = ["vocab", "grammar", "idiom"];
@@ -2774,17 +2838,17 @@ var words = [];               /* [{id, de, en, level, theme, day}] */
 var wordById = {};
 var grammarById = {};
 var idiomById = {};
-var maxDay = { vocab: 1, grammar: 1, idiom: 1 };
 var canSave = true;
 
 var S = null;                 /* the whole persisted state object */
 
 function blankState() {
   return {
-    v: 2,
+    v: STATE_VERSION,
     vocab: {}, grammar: {}, idiom: {},
     errors: [],
     days: {},
+    lessons: {},          /* dateKey -> { vocab: {...}, grammar: {...}, idiom: {...} } */
     writing: [],
     stories: {},
     assessments: [],
@@ -2815,10 +2879,14 @@ function parseRaw(text) {
   return out;
 }
 
-/* Deck assignment is deterministic and permanent: sort by CEFR level, then by
-   theme (in the order themes first appear), then by original order, and chunk
-   into blocks of 30. Day 1 is always the same 30 words. */
-function assignDays(list) {
+/* The introduction ORDER, deterministic and permanent: CEFR level, then theme
+   (in the order themes first appear), then original order.
+
+   It used to also stamp a deck number onto every word. That is gone — the
+   lesson builder decides what a day contains, so a fixed number per word was
+   both unused and misleading. The ordering itself matters more than ever:
+   vocabOrder() is this array, and position in it is the introduction sequence. */
+function sequenceWords(list) {
   var themeOrder = {}, n = 0;
   list.forEach(function (w) {
     if (!(w.theme in themeOrder)) themeOrder[w.theme] = n++;
@@ -2832,7 +2900,6 @@ function assignDays(list) {
     if (d) return d;
     return idx[a.id] - idx[b.id];
   });
-  sorted.forEach(function (w, i) { w.day = Math.floor(i / LESSON_SIZE) + 1; });
   return sorted;
 }
 
@@ -2841,30 +2908,100 @@ function loadVocab() {
   if (S && S.custom) list = list.concat(parseRaw(S.custom));
   var seen = {}, dedup = [];
   list.forEach(function (w) { if (!seen[w.id]) { seen[w.id] = 1; dedup.push(w); } });
-  words = assignDays(dedup);
+  words = sequenceWords(dedup);
   wordById = {};
   words.forEach(function (w) { wordById[w.id] = w; });
-  maxDay.vocab = words.length ? words[words.length - 1].day : 1;
+}
+
+/* Copy a parsed blob into S, keeping only keys the current schema knows about
+   so a stray field from an older or hand-edited save cannot smuggle itself in. */
+function adoptState(d) {
+  Object.keys(blankState()).forEach(function (k) { if (d[k] !== undefined) S[k] = d[k]; });
+  S.settings = Object.assign(blankState().settings, d.settings || {});
 }
 
 function load() {
+  var upgraded = false;
   S = blankState();
   try {
     var raw = localStorage.getItem(STORE_KEY);
     if (raw) {
-      var d = JSON.parse(raw);
-      Object.keys(blankState()).forEach(function (k) { if (d[k] !== undefined) S[k] = d[k]; });
-      S.settings = Object.assign(blankState().settings, d.settings || {});
+      adoptState(JSON.parse(raw));
     } else {
-      migrateLegacy();
+      var older = localStorage.getItem(V2_KEY);
+      if (older) { adoptState(JSON.parse(older)); upgraded = true; }
+      else { migrateLegacy(); }
     }
   } catch (e) { canSave = false; }
 
   loadVocab();
   GRAMMAR.forEach(function (g) { grammarById[g.id] = g; });
   IDIOMS.forEach(function (i) { idiomById[i.id] = i; });
-  maxDay.grammar = GRAMMAR.reduce(function (m, g) { return Math.max(m, g.day); }, 1);
-  maxDay.idiom = IDIOMS.reduce(function (m, i) { return Math.max(m, i.day); }, 1);
+
+  /* Only now, with day-stamps in place, can old deck history be converted. */
+  var made = upgradeState();
+  if (upgraded) {
+    save();
+    showToast(made
+      ? "Upgraded — " + made + " past day" + (made === 1 ? "" : "s") + " moved into the lesson planner."
+      : "Upgraded to the lesson planner.", "ok");
+  }
+}
+
+/* ---- v2 -> v3 ----------------------------------------------------------
+   v2 recorded a day as the DECK NUMBERS opened on it (S.days[dk].decks); v3
+   records the actual lesson (S.lessons[dk]). Nothing else about the schema
+   changed, so the whole upgrade is: write a lesson record for every past day
+   that has deck history and no lesson yet.
+
+   Nothing is deleted: S.days keeps its decks, its counts and its streak flags
+   exactly as they were, so the v2 blob and the v3 blob describe the same past.
+
+   Returns how many day-records it wrote. Requires loadVocab() to have run. */
+
+/* The v2 deck rule, frozen here on purpose. Stage 7 deleted the live version
+   along with the rest of the deck system, but a migration has to keep reading
+   the format it was written for — it cannot depend on code that moves on
+   without it. So this is a permanent, self-contained copy:
+
+     vocabulary — chunks of LESSON_SIZE taken from the sequence order, which
+                  is exactly what the old day-stamp encoded;
+     grammar and idioms — a `day` authored into the curriculum data itself,
+                  which never was a deck stamp and is still there. */
+function legacyDeckItems(track, day) {
+  if (track === "vocab") return words.slice((day - 1) * LESSON_SIZE, day * LESSON_SIZE);
+  if (track === "grammar") return GRAMMAR.filter(function (g) { return g.day === day; });
+  return IDIOMS.filter(function (i) { return i.day === day; });
+}
+function upgradeState() {
+  if ((S.v || 0) >= STATE_VERSION) return 0;
+  var made = 0;
+  if (!S.lessons) S.lessons = {};
+  Object.keys(S.days || {}).forEach(function (dk) {
+    var d = S.days[dk];
+    if (!d || !d.decks) return;
+    var wrote = false;
+    LESSON_TRACKS.forEach(function (tr) {
+      /* A real lesson always wins — never overwrite something actually studied. */
+      if (S.lessons[dk] && S.lessons[dk][tr]) return;
+      var ids = [];
+      (d.decks[tr] || []).slice().sort(function (a, b) { return a - b; }).forEach(function (dayN) {
+        legacyDeckItems(tr, dayN).forEach(function (it) { ids.push(it.id); });
+      });
+      if (!ids.length) return;
+      /* Marked legacy: these are history, not a plan. They have no review
+         block because v2 had no per-day review, and they are never resumable,
+         expirable or re-runnable — see lessonState(). */
+      lessonBag(dk)[tr] = {
+        date: dk, slots: ids.length, review: [], fresh: ids,
+        built: parseKey(dk).getTime(), done: true, legacy: true
+      };
+      wrote = true;
+    });
+    if (wrote) made++;
+  });
+  S.v = STATE_VERSION;
+  return made;
 }
 
 /* v1 stored progress[id] = {stage 1..4, right, wrong, flagged}. Map the old
@@ -3027,39 +3164,46 @@ function errorDue(track, id, t) {
 }
 
 /* =========================================================================
-   SECTION: DECKS, UNLOCKING AND THE MERGED REVIEW QUEUE
-   ========================================================================= */
-function itemsForDay(track, day) {
-  if (track === "vocab") return words.filter(function (w) { return w.day === day; });
-  if (track === "grammar") return GRAMMAR.filter(function (g) { return g.day === day; });
-  return IDIOMS.filter(function (i) { return i.day === day; });
-}
+   SECTION: THE MERGED REVIEW QUEUE
+
+   This was the deck system: material was pre-chunked into numbered days, a day
+   unlocked when the one before it had been introduced, and the calendar
+   recorded which numbered decks you opened.
+
+   Stage 7 removed all of it. The lesson builder decides what a day contains
+   from the live state of the queue, so a fixed deck number per item described
+   nothing real — two learners on the same "Day 12" could have entirely
+   different work in front of them, and the number could not react to review
+   piling up. What remains here is what the builder actually stands on: the
+   full item list per track, live mastery, and the merged review queue.
+
+   The one place deck numbers still exist is the v2 migration, which has its
+   own frozen copy of the old chunking rule — see legacyDeckItems(). */
 function allItems(track) {
   return track === "vocab" ? words : track === "grammar" ? GRAMMAR : IDIOMS;
-}
-function dayIntroduced(track, day) {
-  var items = itemsForDay(track, day);
-  if (!items.length) return false;
-  return items.every(function (it) { return statusOf(track, it.id) !== "new"; });
-}
-/* A new day unlocks once the previous day's items have all been INTRODUCED
-   AND ATTEMPTED — not fully mastered. Otherwise one stubborn word stalls
-   everything, and slow-to-master words are exactly what the review queue is for. */
-function currentDay(track) {
-  var d = 1;
-  while (d < maxDay[track] && dayIntroduced(track, d)) d++;
-  return d;
-}
-function dayMastery(track, day) {
-  var items = itemsForDay(track, day);
-  if (!items.length) return { total: 0, mastered: 0, pct: 0 };
-  var m = items.filter(function (it) { return statusOf(track, it.id) === "mastered"; }).length;
-  return { total: items.length, mastered: m, pct: Math.round(m / items.length * 100) };
 }
 function overallMastery(track) {
   var items = allItems(track);
   var m = items.filter(function (it) { return statusOf(track, it.id) === "mastered"; }).length;
   return { total: items.length, mastered: m, pct: items.length ? Math.round(m / items.length * 100) : 0 };
+}
+
+/* The same four states statusOf() already defines, counted across a whole
+   track. Nothing here changes how mastery is earned — MASTER_AT and the SRS
+   steps are untouched — it only makes the three states BELOW mastered
+   countable, which they were not before.
+
+   That matters because mastery is deliberately slow: three correct answers on
+   three separate, spaced days. A flawless first session therefore produces
+   zero mastered words, and a dashboard that reports only mastery reports a
+   perfect day as nothing at all. */
+function trackCounts(track) {
+  var c = { "new": 0, learning: 0, review: 0, mastered: 0 };
+  var items = allItems(track);
+  items.forEach(function (it) { c[statusOf(track, it.id)]++; });
+  c.total = items.length;
+  c.started = c.learning + c.review + c.mastered;   /* everything ever met */
+  return c;
 }
 
 /* Merge (a) spaced-repetition due items, (b) flagged items, (c) error-journal
@@ -3082,21 +3226,408 @@ function reviewQueue(track, pool) {
 }
 function dueCount(track) { return reviewQueue(track).length; }
 
-function newItemsForDay(track, day) {
-  return itemsForDay(track, day).filter(function (it) { return statusOf(track, it.id) === "new"; });
+/* =========================================================================
+   SECTION: DAILY LESSON BUILDER
+
+   A lesson assembled per calendar date, which since Stage 7 is the only way
+   material is ever chosen.
+
+   A vocabulary day is always VOCAB_SLOTS items. Due review is placed first,
+   then whatever slots remain are filled with the next un-introduced words in
+   the fixed sequence.
+
+   Measured behaviour, NOT the intuitive one: review saturates its budget from
+   day 2 onward and never stops saturating, because items re-enter the queue
+   faster than 24 slots a day can clear them. So the day-2-onward new-word rate
+   is pinned at VOCAB_MIN_NEW. That constant is therefore not a safety net —
+   it is the pacing dial for the whole course.
+
+   Settled in Stage 5 against a FIXED calendar (tests/sim_ramp.js), which is
+   the only fair comparison: measuring each floor on the day it happens to
+   finish introducing judges the slow settings after less elapsed time and
+   makes them look better than they are. At 85% accuracy, mastered words after
+   180 days — floor 6: 574. floor 8: 681. floor 10: 756. floor 12: 754.
+   floor 15: 747. Raising the floor helps because a word you have not met yet
+   cannot be in review at all; past ~10 the curve flattens. By day 365 every
+   floor converges near 826, so this dial sets the pace, not the destination.
+
+   The 923-word guarantee falls out with no extra bookkeeping. A word displaced
+   by review load simply stays "new", which leaves it at the front of the
+   pending queue tomorrow. Nothing is dropped and nothing is duplicated; the
+   schedule just runs however many days it needs to.
+   ========================================================================= */
+var VOCAB_SLOTS = 30;
+var VOCAB_MIN_NEW = 12;     /* all 923 introduced by day 76 — see above */
+
+/* The fixed introduction order. `words` is already sorted level -> theme ->
+   original index by sequenceWords(), so sequence position is just array order.
+   Named explicitly so Stage 7 can drop day-stamping without hunting callers. */
+function vocabOrder() { return words; }
+
+/* Everything never yet shown, in sequence order. Front of this list is always
+   what a lesson draws from next, including anything spilled from earlier days. */
+function pendingNewVocab() {
+  return vocabOrder().filter(function (w) { return statusOf("vocab", w.id) === "new"; });
+}
+
+/* ---- filling a review block (Stage 5) ----------------------------------
+   Flagged items are a standing request, not a schedule: reviewQueue() puts
+   them at the head every single day whether or not they are due, and they
+   stay there until the learner unflags them by hand. Taking a plain slice of
+   that queue therefore has two failure modes once someone flags freely:
+
+     1. Starvation. Flag more items than a review block holds and the block is
+        never anything else. Genuinely due material silently stops appearing,
+        and because it is never answered it never leaves the queue either.
+     2. A frozen sample. The slice is ordered by overdueness, which barely
+        moves, so the SAME flagged items come back day after day while the
+        rest of the flagged list is never seen at all.
+
+   So the block is split. Flagged material may claim up to FLAG_SHARE of it,
+   and is rotated least-recently-practised first, which walks the whole
+   flagged list over successive days. The remainder goes to error-journal and
+   spaced-repetition items in their existing order. Whichever side runs short
+   hands its unused slots to the other, so a block is never left half empty.
+
+   The three tracks hold separate budgets (VOCAB_SLOTS, GRAMMAR_SLOTS,
+   IDIOM_SLOTS), so flagging heavily in one track cannot consume another
+   track's slots. New material is protected separately — by VOCAB_MIN_NEW for
+   vocabulary, and by placing new material first for grammar and idioms.
+
+   reviewQueue() itself is left unbounded: the "Due now" counter reads it
+   whole, and only the lesson blocks are capped. */
+var FLAG_SHARE = 0.5;
+
+function selectReviewSlots(track, limit) {
+  if (limit <= 0) return [];
+  var flagged = [], scheduled = [];
+  reviewQueue(track).forEach(function (it) {
+    (isFlagged(track, it.id) ? flagged : scheduled).push(it);
+  });
+  /* Least recently practised first. Answering an item stamps r.last, so
+     today's picks sink to the bottom and tomorrow surfaces different ones. */
+  flagged.sort(function (a, b) {
+    return ((peek(track, a.id) || {}).last || 0) - ((peek(track, b.id) || {}).last || 0);
+  });
+  var cap = Math.max(1, Math.round(limit * FLAG_SHARE));
+  var take = flagged.slice(0, cap);
+  var out = take.concat(scheduled.slice(0, limit - take.length));
+  /* Unused capacity flows back to the flagged side rather than going to waste. */
+  if (out.length < limit) out = out.concat(flagged.slice(take.length, take.length + limit - out.length));
+  return out.slice(0, limit);
+}
+
+/* Pure: builds and returns a lesson without persisting or mutating anything. */
+function buildVocabLesson(dk) {
+  var pending = pendingNewVocab();
+  var floor = Math.min(VOCAB_MIN_NEW, pending.length);
+  var reviews = selectReviewSlots("vocab", VOCAB_SLOTS - floor);
+  var fresh = pending.slice(0, VOCAB_SLOTS - reviews.length);
+  return {
+    date: dk,
+    slots: VOCAB_SLOTS,
+    review: reviews.map(function (w) { return w.id; }),
+    fresh: fresh.map(function (w) { return w.id; }),
+    built: now(),
+    done: false
+  };
+}
+
+/* ---- grammar track (Stage 3) -------------------------------------------
+   A grammar day is one new rule plus whatever rules have fallen due, capped
+   at GRAMMAR_SLOTS. Grammar is not vocabulary: a single "review" replays a
+   whole rule's practice, so the useful cap is small. Overflow is harmless —
+   an unserved rule simply stays due and leads tomorrow's lesson.
+
+   There are only GRAMMAR.length rules, so the new-rule slot runs dry for good
+   once every rule has been INTRODUCED. That is a different moment from every
+   rule being MASTERED, and it always comes first: introduction finishes on a
+   fixed day, whereas mastery arrives later and can be lost again, because
+   mastered rules keep returning on the maintenance schedule and a fumbled
+   maintenance review resets the streak. grammarExhaustion() renders both. */
+var GRAMMAR_SLOTS = 5;      /* 1 new + up to 4 due — confirmed in Stage 3 */
+var GRAMMAR_NEW = 1;
+
+function grammarOrder() { return GRAMMAR; }
+function pendingNewGrammar() {
+  return grammarOrder().filter(function (g) { return statusOf("grammar", g.id) === "new"; });
+}
+
+/* Pure, exactly like buildVocabLesson. The new rule is placed first and takes
+   priority; review fills what is left. */
+function buildGrammarLesson(dk) {
+  var fresh = pendingNewGrammar().slice(0, GRAMMAR_NEW);
+  var reviews = selectReviewSlots("grammar", GRAMMAR_SLOTS - fresh.length);
+  return {
+    date: dk,
+    slots: GRAMMAR_SLOTS,
+    review: reviews.map(function (g) { return g.id; }),
+    fresh: fresh.map(function (g) { return g.id; }),
+    built: now(),
+    done: false
+  };
+}
+
+/* ---- idiom track (Stage 4) ---------------------------------------------
+   IDIOM_NEW phrases a day plus whatever has fallen due, capped at
+   IDIOM_SLOTS. IDIOMS is already stored in real-world frequency order — the
+   ones you will actually hear first — so sequence position is array order,
+   exactly as with vocabulary.
+
+   The new-phrase rate is fixed rather than a floor: 4 a day introduces all
+   100 in 25 days regardless of how heavy review gets, and overflow review
+   simply waits for tomorrow. */
+var IDIOM_SLOTS = 12;       /* 4 new + up to 8 due — confirmed in Stage 4 */
+var IDIOM_NEW = 4;
+
+function idiomOrder() { return IDIOMS; }
+function pendingNewIdioms() {
+  return idiomOrder().filter(function (i) { return statusOf("idiom", i.id) === "new"; });
+}
+
+function buildIdiomLesson(dk) {
+  var fresh = pendingNewIdioms().slice(0, IDIOM_NEW);
+  var reviews = selectReviewSlots("idiom", IDIOM_SLOTS - fresh.length);
+  return {
+    date: dk,
+    slots: IDIOM_SLOTS,
+    review: reviews.map(function (i) { return i.id; }),
+    fresh: fresh.map(function (i) { return i.id; }),
+    built: now(),
+    done: false
+  };
+}
+
+/* ---- generic lesson plumbing -------------------------------------------
+   All three tracks store, resolve and score their lessons identically, so the
+   mechanics live here once and each track supplies only a builder and an
+   id -> item index. Everything below — the calendar, the day modal, progress,
+   mastery — walks LESSON_TRACKS and needs no per-track knowledge.
+
+   The index is fetched through a function because loadVocab() REPLACES
+   wordById rather than emptying it; capturing the object here would leave a
+   stale map behind after an import. */
+var LESSON_TRACKS = ["vocab", "grammar", "idiom"];
+var LESSON_BUILD = {
+  vocab: buildVocabLesson, grammar: buildGrammarLesson, idiom: buildIdiomLesson
+};
+var LESSON_INDEX = {
+  vocab: function () { return wordById; },
+  grammar: function () { return grammarById; },
+  idiom: function () { return idiomById; }
+};
+
+function lessonBag(dk) {
+  if (!S.lessons) S.lessons = {};
+  if (!S.lessons[dk]) S.lessons[dk] = {};
+  return S.lessons[dk];
+}
+
+/* Once a date's lesson is built it is frozen, so answering items mid-session
+   cannot reshuffle the day underneath the learner. Pass commit === false to
+   project a lesson (future calendar days) without writing it down. */
+function getLesson(track, dk, commit) {
+  dk = dk || dateKey();
+  var bag = S.lessons && S.lessons[dk];
+  if (bag && bag[track]) return bag[track];
+  var L = LESSON_BUILD[track](dk);
+  if (commit !== false) {
+    lessonBag(dk)[track] = L;
+    save();
+  }
+  return L;
+}
+
+/* Resolve a stored lesson back to item objects, dropping any id that no
+   longer exists (a vocabulary line removed via Import, say). */
+function lessonItems(track, L) {
+  var idx = LESSON_INDEX[track] ? LESSON_INDEX[track]() : {};
+  var out = { review: [], fresh: [] };
+  if (!L) return out;
+  ["review", "fresh"].forEach(function (k) {
+    (L[k] || []).forEach(function (id) { if (idx[id]) out[k].push(idx[id]); });
+  });
+  return out;
+}
+function lessonAll(track, L) {
+  var it = lessonItems(track, L);
+  return it.review.concat(it.fresh);
+}
+
+/* Completion is derived, never stored: an item counts as handled once it has
+   been seen at all (fresh) or answered again since the lesson was built (review). */
+function lessonProgress(track, L) {
+  var items = lessonItems(track, L);
+  var total = items.review.length + items.fresh.length;
+  var done = 0;
+  items.fresh.forEach(function (it) {
+    if (statusOf(track, it.id) !== "new") done++;
+  });
+  items.review.forEach(function (it) {
+    var r = peek(track, it.id);
+    if (r && (r.last || 0) >= (L.built || 0)) done++;
+  });
+  return { total: total, done: done, pct: total ? Math.round(done / total * 100) : 0 };
+}
+
+/* Per-track names kept as thin wrappers: they read better at the call sites
+   and they are what the Stage 1 test suite exercises. */
+function getVocabLesson(dk, commit) { return getLesson("vocab", dk, commit); }
+function lessonVocabItems(L) { return lessonItems("vocab", L); }
+function lessonVocabAll(L) { return lessonAll("vocab", L); }
+function vocabLessonProgress(L) { return lessonProgress("vocab", L); }
+
+function getGrammarLesson(dk, commit) { return getLesson("grammar", dk, commit); }
+function lessonGrammarItems(L) { return lessonItems("grammar", L); }
+function lessonGrammarAll(L) { return lessonAll("grammar", L); }
+function grammarLessonProgress(L) { return lessonProgress("grammar", L); }
+
+function getIdiomLesson(dk, commit) { return getLesson("idiom", dk, commit); }
+function lessonIdiomItems(L) { return lessonItems("idiom", L); }
+function lessonIdiomAll(L) { return lessonAll("idiom", L); }
+function idiomLessonProgress(L) { return lessonProgress("idiom", L); }
+
+/* The two review-only messages, shared by the finite tracks. Empty string
+   while new material remains, which is also the signal that the card should
+   show an item title instead.
+
+   The slot closes at INTRODUCED, not mastered: introduction finishes on a
+   fixed day, whereas mastery arrives later and can be lost again, because
+   mastered items keep returning on the maintenance schedule and a fumbled
+   maintenance review resets the streak. So the stronger line is shown only
+   while it is actually true, and is allowed to disappear again. */
+function trackExhaustion(track, pending, items, noun) {
+  if (pending.length) return "";
+  var mastered = items.filter(function (it) {
+    return statusOf(track, it.id) === "mastered";
+  }).length;
+  return "All " + items.length + " " + noun +
+    (mastered === items.length ? " mastered" : " introduced") + " — review only.";
+}
+function grammarExhaustion() {
+  return trackExhaustion("grammar", pendingNewGrammar(), GRAMMAR, "rules");
+}
+function idiomExhaustion() {
+  return trackExhaustion("idiom", pendingNewIdioms(), IDIOMS, "phrases");
+}
+
+/* ---- where a date sits, and how its lesson stands ----------------------
+   States: future | today | partial | done | notstarted | expired | none
+   "none" is a past date with no lesson on record. Since Stage 6 converts old
+   deck history at load, the only days left in that state are ones with some
+   recorded activity but no deck — pure review sessions under the old system. */
+/* A date's progress is the sum across every track that has a lesson on record
+   for it, so a day only reads "Completed" once vocabulary AND grammar are
+   finished. Tracks with no lesson stored contribute nothing. */
+function lessonDayProgress(dk) {
+  var bag = S.lessons && S.lessons[dk];
+  var out = { any: false, total: 0, done: 0, legacy: false };
+  if (!bag) return out;
+  LESSON_TRACKS.forEach(function (tr) {
+    var L = bag[tr];
+    if (!L) return;
+    out.any = true;
+    if (L.legacy) out.legacy = true;
+    var p = lessonProgress(tr, L);
+    out.total += p.total;
+    out.done += p.done;
+  });
+  return out;
+}
+
+/* ---- expiry (Stage 6) ---------------------------------------------------
+   A lesson freezes its review block on the day it is built, so an old one is
+   a snapshot of a schedule that has since moved on. After LESSON_EXPIRY_DAYS
+   a day that was never started stops being offered and reads "Expired".
+
+   Deliberately narrow:
+     - Only days with NOTHING done expire. A day you got partway through keeps
+       its "Continue" button indefinitely, because there is real work in it.
+     - Legacy days converted from v2 never expire — they are history, and the
+       point of converting them was to keep them visible.
+     - Expiry is DERIVED, never written. Nothing is deleted, no answer is
+       undone, and lowering the number below would bring days back. The items
+       themselves were never at stake: an unserved word stays "new" and simply
+       leads the queue on the next day that is actually studied. */
+var LESSON_EXPIRY_DAYS = 14;
+
+function lessonState(dk) {
+  var off = daysBetween(dateKey(), dk);
+  if (off > 0) return "future";
+  var p = lessonDayProgress(dk);
+  if (!p.any) return off === 0 ? "today" : "none";
+  if (p.total && p.done >= p.total) return "done";
+  if (off === 0) return p.done ? "partial" : "today";
+  if (p.done || p.legacy) return "partial";
+  /* A lesson record is written the moment the home screen renders it — see
+     getLesson(), which commits by default. So the EXISTENCE of a plan for a
+     past date proves only that the app was opened, never that the learner
+     meant to study and failed to. Calling that "Missed" turned simply looking
+     at the app into a black mark on the calendar and broke the streak's
+     visual story. It is "Not started": a plan nobody worked on, stated
+     neutrally. Expiry below is unchanged — that is about whether the day can
+     still be picked up, which is a separate question from blame. */
+  return -off > LESSON_EXPIRY_DAYS ? "expired" : "notstarted";
+}
+var LESSON_STATE_LABEL = {
+  future: "Scheduled", today: "Ready", partial: "In progress", done: "Completed",
+  notstarted: "Not started", expired: "Expired", none: "No lesson"
+};
+
+/* A guard for the three lesson runners: expired and legacy days are readable
+   but not practisable, so a stale entry point cannot start one anyway. */
+function lessonBlocked(dk) {
+  var st = lessonState(dk);
+  if (st === "expired") {
+    showToast("That lesson expired after " + LESSON_EXPIRY_DAYS +
+      " days. Its material is still in the queue.", "err");
+    return true;
+  }
+  if (lessonDayProgress(dk).legacy) {
+    showToast("Days from before the lesson planner are history only.", "err");
+    return true;
+  }
+  return false;
+}
+
+/* Live mastery of the items a date's lesson actually contained. Recomputed on
+   every render, so a day's number climbs as review continues — it is never
+   frozen at the score earned that day. */
+function lessonMastery(dk) {
+  var bag = S.lessons && S.lessons[dk];
+  var tot = 0, mas = 0, any = false;
+  if (bag) {
+    LESSON_TRACKS.forEach(function (tr) {
+      var L = bag[tr];
+      if (!L) return;
+      any = true;
+      lessonAll(tr, L).forEach(function (it) {
+        tot++;
+        if (statusOf(tr, it.id) === "mastered") mas++;
+      });
+    });
+  }
+  /* No lesson on record means nothing to measure. Before Stage 7 this fell
+     back to deck history; that history is now converted into lessons at load,
+     so the only days left here are old pure-review sessions, which never had
+     a word list to score in the first place. */
+  if (!any) return null;
+  if (!tot) return { pct: null, total: 0, mastered: 0 };
+  return { pct: Math.round(mas / tot * 100), total: tot, mastered: mas };
 }
 
 /* =========================================================================
    SECTION: DAY LOG, STREAK AND CEFR PLACEMENT
    ========================================================================= */
+/* A day's counters and which tracks it touched. `decks` is no longer written —
+   Stage 7 removed deck numbers — but old entries keep theirs untouched, which
+   is what the v2 migration reads. */
 function dayEntry(dk) {
   if (!S.days[dk]) {
-    S.days[dk] = { a: 0, c: 0, w: 0, m: 0, decks: { vocab: [], grammar: [], idiom: [] }, tracks: {} };
+    S.days[dk] = { a: 0, c: 0, w: 0, m: 0, tracks: {} };
   }
   var d = S.days[dk];
-  if (!d.decks) d.decks = { vocab: [], grammar: [], idiom: [] };
   if (!d.tracks) d.tracks = {};
-  TRACKS.forEach(function (tr) { if (!d.decks[tr]) d.decks[tr] = []; });
   return d;
 }
 function logAttempt(track, correct, justMastered) {
@@ -3106,33 +3637,59 @@ function logAttempt(track, correct, justMastered) {
   if (justMastered) d.m++;
   d.tracks[track] = true;
 }
-function noteDeck(track, day) {
-  var d = dayEntry(dateKey());
-  if (d.decks[track].indexOf(day) < 0) d.decks[track].push(day);
-  d.tracks[track] = true;
+/* Marks a track as touched today. Separate from logAttempt because opening a
+   grammar rule counts towards the streak before any question is answered —
+   reading the rule page IS the first part of that lesson. */
+function noteTrackTouched(track) {
+  dayEntry(dateKey()).tracks[track] = true;
   save();
 }
 
-/* Mastery rate shown on a calendar cell is computed live from current word
-   statuses, so it climbs as review continues — it is never frozen at the
-   score you got on the day. */
-function dateMastery(dk) {
-  var d = S.days[dk];
-  if (!d) return null;
-  var tot = 0, mas = 0;
-  TRACKS.forEach(function (tr) {
-    (d.decks[tr] || []).forEach(function (day) {
-      var m = dayMastery(tr, day);
-      tot += m.total; mas += m.mastered;
-    });
-  });
-  if (!tot) return { pct: null, total: 0, mastered: 0 };
-  return { pct: Math.round(mas / tot * 100), total: tot, mastered: mas };
-}
 function dayHadActivity(dk) {
   var d = S.days[dk];
   if (!d) return false;
   return d.a > 0 || Object.keys(d.tracks || {}).length > 0;
+}
+
+/* ---- what a past day actually was (historical, stable) ------------------
+   S.days[dk] is stamped by logAttempt() at the moment an answer is given and
+   is never rewritten afterwards, so it is the only record of a day that
+   cannot move once the day is over.
+
+   Everything else on the calendar used to be re-derived from LIVE spaced-
+   repetition state, which drifts: the same completed day was measured at
+   0%, then 14%, then 49%, then 66% over the following week, because its words
+   kept climbing towards mastery long after the day itself. A calendar whose
+   history rewrites itself is not history.
+
+   So: today may still be read live — it is genuinely still in play — but a
+   past day reports the accuracy it was actually answered at. */
+function dayOutcome(dk) {
+  var d = S.days[dk];
+  var a = d ? (d.a || 0) : 0;
+  return {
+    attempts: a,
+    correct: d ? (d.c || 0) : 0,
+    wrong: d ? (d.w || 0) : 0,
+    masteredThatDay: d ? (d.m || 0) : 0,
+    touched: dayHadActivity(dk),
+    /* Accuracy is a quality measure and never a completion measure — 8 right
+       out of 20 is a finished lesson answered badly, not an unfinished one.
+       Completion is decided by lessonDayProgress(), which counts coverage. */
+    acc: a ? Math.round((d.c || 0) / a * 100) : null
+  };
+}
+
+/* The most recent day before today with anything on record. Used only so the
+   dashboard can stay informative before the first answer of a new day — it
+   never stands in for today's own figures. */
+function lastActiveDay() {
+  var today = dateKey(), best = null;
+  Object.keys(S.days).forEach(function (dk) {
+    if (dk >= today || !dayHadActivity(dk)) return;
+    if (!best || dk > best) best = dk;                /* YYYY-MM-DD sorts lexically */
+  });
+  return best;
 }
 /* Any activity on any track keeps the streak alive — missing one track
    should never punish you for the two you did do. */
@@ -3253,17 +3810,58 @@ function statusTag(track, id) {
   return '<span class="status-tag st-' + st + '">' + STATUS_LABEL[st] + "</span>";
 }
 
+/* The four learning states as a bar plus a legend. This is the answer to a
+   dashboard that could only say "0 words mastered" after a flawless first
+   day: the words are not nowhere, they are in `learning`, and the bar says so.
+   Mastery itself is computed exactly as before. */
+function renderSplit() {
+  var c = trackCounts("vocab");
+  var seg = [
+    ["learning", c.learning, "var(--s1)"],
+    ["review", c.review, "var(--s3)"],
+    ["mastered", c.mastered, "var(--done)"]
+  ];
+  var bar = seg.map(function (s) {
+    return s[1] ? '<span style="width:' + (s[1] / c.total * 100) + "%;background:" + s[2] + '"></span>' : "";
+  }).join("");
+  var key = seg.map(function (s) {
+    return '<b><i style="background:' + s[2] + '"></i><em>' + s[1] + "</em> " + s[0] + "</b>";
+  }).join("") +
+    '<b><i style="background:var(--surface-3)"></i><em>' + c["new"] + "</em> not met yet</b>";
+  document.getElementById("split").innerHTML =
+    '<div class="split-bar">' + bar + "</div><div class=\"split-key\">" + key + "</div>";
+}
+
 function renderTopStrip() {
   var streak = currentStreak();
   var due = dueCount("vocab") + dueCount("grammar") + dueCount("idiom");
-  var om = overallMastery("vocab");
+  var c = trackCounts("vocab");
   var today = S.days[dateKey()];
-  var acc = today && today.a ? Math.round(today.c / today.a * 100) + "%" : "–";
+  var didToday = !!(today && today.a);
+
+  /* No activity today is a real, correct state — an em dash, not a zero and
+     not a fabricated figure. But an empty dashboard reads as a broken one, so
+     the box carries the last day that did have answers underneath it. */
+  var accBox;
+  if (didToday) {
+    accBox = "<b>" + Math.round(today.c / today.a * 100) + "%</b><span>Accuracy today</span>" +
+      "<i>" + today.a + " answered</i>";
+  } else {
+    var prev = lastActiveDay();
+    var po = prev ? dayOutcome(prev) : null;
+    accBox = '<b class="muted">—</b><span>Accuracy today</span>' +
+      "<i>" + (po && po.acc !== null
+        ? formatDate(prev) + ": " + po.acc + "%"
+        : "nothing yet") + "</i>";
+  }
+
   document.getElementById("topstrip").innerHTML =
     '<div class="stat-box flame"><b>' + streak + "</b><span>Day streak</span></div>" +
     '<div class="stat-box"><b>' + due + "</b><span>Due now</span></div>" +
-    '<div class="stat-box"><b>' + om.mastered + "</b><span>Words mastered</span></div>" +
-    '<div class="stat-box"><b>' + acc + "</b><span>Accuracy today</span></div>";
+    '<div class="stat-box"><b>' + c.started + "</b><span>Words started</span>" +
+      "<i>" + c.mastered + " mastered</i></div>" +
+    '<div class="stat-box">' + accBox + "</div>";
+  renderSplit();
 }
 
 function renderLevelCard() {
@@ -3308,30 +3906,77 @@ function trackCard(opts) {
   "</button>";
 }
 
-function renderTrackCards() {
-  var vd = currentDay("vocab"), gd = currentDay("grammar"), idd = currentDay("idiom");
-  var vm = dayMastery("vocab", vd);
-  var g = grammarById["g" + pad(gd)] || GRAMMAR.filter(function (x) { return x.day === gd; })[0];
-  var idioms = itemsForDay("idiom", idd);
-  var idMast = idioms.filter(function (i) { return statusOf("idiom", i.id) === "mastered"; }).length;
-  var vDue = dueCount("vocab"), gDue = dueCount("grammar"), iDue = dueCount("idiom");
-  var newLeft = newItemsForDay("vocab", vd).length;
+/* The lesson's make-up, stated as two separate numbers that can never be read
+   as one. Returning words are not a reset and not new material: they are
+   yesterday's work coming back on schedule, and the card now says so. The
+   split is purely presentational — selectReviewSlots() and the SRS intervals
+   that produced it are untouched. */
+function slotChips(items, noun) {
+  var out = "";
+  if (items.fresh.length) out += '<span class="chip chip-new">New: ' + items.fresh.length + "</span>";
+  if (items.review.length) {
+    out += '<span class="chip chip-review">Review: ' + items.review.length + "</span>" +
+      '<span class="chip-note">' + items.review.length + " " + noun +
+      " you have met before, back on schedule — not new material.</span>";
+  }
+  return out ? '<div class="chips">' + out + "</div>" : "";
+}
 
+function renderTrackCards() {
+  /* All three tracks read from today's built lesson. */
+  var L = getVocabLesson(dateKey());
+  var lp = vocabLessonProgress(L);
+  var li = lessonVocabItems(L);
   var html = "";
   html += trackCard({
-    id: "vocabCard", color: "var(--track-vocab)", pct: vm.pct,
-    title: "Vocabulary", pill: vDue ? ' <span class="pill due">' + vDue + " due</span>" : (vm.pct === 100 ? ' <span class="pill done">done</span>' : ""),
-    sub: "Day " + vd + " · " + vm.mastered + "/" + vm.total + " mastered" + (newLeft ? " · " + newLeft + " new" : "")
+    id: "vocabCard", color: "var(--track-vocab)", pct: lp.pct,
+    title: "Vocabulary",
+    pill: lp.total && lp.done >= lp.total ? ' <span class="pill done">done today</span>'
+        : li.review.length ? ' <span class="pill due">' + li.review.length + " review</span>" : "",
+    sub: lp.total
+      ? lp.done + "/" + lp.total + " answered today" + slotChips(li, "words")
+      : "Nothing scheduled — no new words left and nothing due"
   });
+
+  var GL = getGrammarLesson(dateKey());
+  var gp = grammarLessonProgress(GL);
+  var gi = lessonGrammarItems(GL);
+  var gNote = grammarExhaustion();
+  var gSub;
+  if (!gp.total) {
+    gSub = gNote ? gNote + " Nothing due right now." : "Nothing scheduled today.";
+  } else if (gNote) {
+    gSub = gNote + " " + gp.done + "/" + gp.total + " done today.";
+  } else if (gi.fresh.length) {
+    gSub = "New rule: " + esc(gi.fresh[0].title) + " · " + gi.fresh[0].level + slotChips(gi, "rules");
+  } else {
+    gSub = gp.done + "/" + gp.total + " answered today" + slotChips(gi, "rules");
+  }
   html += trackCard({
-    id: "grammarCard", color: "var(--track-grammar)", pct: dayMastery("grammar", gd).pct,
-    title: "Sentence structure", pill: gDue ? ' <span class="pill due">' + gDue + " due</span>" : "",
-    sub: "Day " + gd + " · " + (g ? esc(g.title) : "—") + (g ? " · " + g.level : "")
+    id: "grammarCard", color: "var(--track-grammar)", pct: gp.pct,
+    title: "Sentence structure",
+    pill: gp.total && gp.done >= gp.total ? ' <span class="pill done">done today</span>'
+        : gi.review.length ? ' <span class="pill due">' + gi.review.length + " review</span>" : "",
+    sub: gSub
   });
+  var IL = getIdiomLesson(dateKey());
+  var ip = idiomLessonProgress(IL);
+  var ii = lessonIdiomItems(IL);
+  var iNote = idiomExhaustion();
+  var iSub;
+  if (!ip.total) {
+    iSub = iNote ? iNote + " Nothing due right now." : "Nothing scheduled today.";
+  } else if (iNote) {
+    iSub = iNote + " " + ip.done + "/" + ip.total + " done today.";
+  } else {
+    iSub = ip.done + "/" + ip.total + " answered today" + slotChips(ii, "phrases");
+  }
   html += trackCard({
-    id: "idiomCard", color: "var(--track-idiom)", pct: idioms.length ? Math.round(idMast / idioms.length * 100) : 0,
-    title: "Redewendungen", pill: iDue ? ' <span class="pill due">' + iDue + " due</span>" : "",
-    sub: "Day " + idd + " · " + idMast + "/" + idioms.length + " phrases mastered"
+    id: "idiomCard", color: "var(--track-idiom)", pct: ip.pct,
+    title: "Redewendungen",
+    pill: ip.total && ip.done >= ip.total ? ' <span class="pill done">done today</span>'
+        : ii.review.length ? ' <span class="pill due">' + ii.review.length + " review</span>" : "",
+    sub: iSub
   });
   html += trackCard({
     id: "storyCard", color: "var(--accent)", pct: 0, iconName: "book",
@@ -3379,67 +4024,244 @@ function renderCalendar() {
   for (var i = 0; i < startDow; i++) html += '<div class="cal-cell blank"></div>';
   for (var day = 1; day <= daysInMonth; day++) {
     var dk = calCursor.y + "-" + pad(calCursor.m + 1) + "-" + pad(day);
-    var m = dateMastery(dk);
-    var studied = !!S.days[dk];
-    var cls = "cal-cell" + (studied ? " studied" : "") + (dk === todayKey ? " today" : "");
-    var style = studied ? ' style="background:' + calColour(m ? m.pct : null) + '"' : "";
-    html += "<button class=\"" + cls + "\"" + style + (studied ? ' data-cal="' + dk + '"' : " disabled") + " type=\"button\">" +
+    var st = lessonState(dk);
+    var legacy = st === "none" && !!S.days[dk];   /* pre-lesson history still shows */
+    var shaded = legacy || (st !== "none" && st !== "future");
+    /* Not-started and expired days carry no colour — nothing was studied on
+       them, so tinting them at all would read as credit for a day that never
+       happened. */
+    var blank = st === "notstarted" || st === "expired";
+
+    /* One metric for every cell: how much of what you answered that day you
+       got right, straight from S.days. Today's entry is still filling up, so
+       today stays live for free; every past day is fixed the moment it ends.
+
+       This replaces live mastery, which was wrong here twice over. It made a
+       flawless first day read 0% — mastery needs three correct answers on
+       three separate days, so day one CANNOT have any — and it kept rewriting
+       finished days afterwards, measuring the same day at 0%, 14%, 49% and
+       66% across one week. Mastery is still shown, as current state, in the
+       day modal where it is labelled as such. */
+    var pct = dayOutcome(dk).acc;
+
+    var cls = "cal-cell" + (shaded ? " studied" : "") + (st === "future" ? " future" : "") +
+      (st === "notstarted" ? " notstarted" : "") + (st === "expired" ? " expired" : "") +
+      (st === "partial" ? " partial" : "") +
+      (dk === todayKey ? " today" : "");
+    var style = shaded && !blank ? ' style="background:' + calColour(pct) + '"' : "";
+    var clickable = st !== "none" || legacy;
+    html += "<button class=\"" + cls + "\"" + style +
+      (clickable ? ' data-cal="' + dk + '"' : " disabled") + " type=\"button\">" +
       "<span>" + day + "</span>" +
-      (studied && m && m.pct !== null ? '<span class="cal-pct">' + m.pct + "%</span>" : "") +
+      (shaded && !blank && pct !== null ? '<span class="cal-pct">' + pct + "%</span>" : "") +
       "</button>";
   }
   document.getElementById("calGrid").innerHTML = html;
 
-  var n2 = new Date();
-  document.getElementById("calNext").disabled =
-    (calCursor.y > n2.getFullYear()) || (calCursor.y === n2.getFullYear() && calCursor.m >= n2.getMonth());
+  /* Forward navigation is now allowed — future days are part of the schedule. */
+  document.getElementById("calNext").disabled = false;
 }
 
-/* Clicking a day lists every item that day's decks contained, with the status
-   each one is at RIGHT NOW — not the score you happened to get at the time. */
+function wordRow(track, it) {
+  var de = track === "vocab" ? it.de : track === "idiom" ? it.phrase : it.title;
+  var en = track === "vocab" ? it.en.replace(/\//g, " / ")
+         : track === "idiom" ? it.meaning : it.level + " grammar point";
+  return '<div class="wordrow">' +
+    '<div class="wordrow-de">' + esc(de) + "</div>" +
+    '<div class="wordrow-en">' + esc(en) + "</div>" +
+    statusTag(track, it.id) + "</div>";
+}
+
+/* Only reachable now for an old day that recorded activity but opened no deck.
+   Stage 6 converted everything else, so in practice this renders the
+/* A past day with recorded activity but no lesson. Every day that introduced
+   material was converted into a real lesson at load, so what is left here is a
+   pure review session from the old system — it never had a word list of its
+   own to show. */
+function reviewOnlyDayBody(dk) {
+  if (!S.days[dk]) return "";
+  return '<div class="empty empty-sm">' + icon("inbox", "icon-lg") +
+    "<strong>Review only</strong>You practised on this day but did not start a new lesson.</div>";
+}
+
+/* Clicking a day opens that date's LESSON. Past days can be finished late,
+   today's can be started or continued, and future days show what is coming
+   without pretending the exact contents are already decided. */
 function openDayModal(dk) {
-  var d = S.days[dk];
-  if (!d) return;
-  var m = dateMastery(dk);
-  var body = "";
-  var any = false;
-
-  TRACKS.forEach(function (tr) {
-    (d.decks[tr] || []).sort(function (a, b) { return a - b; }).forEach(function (dayN) {
-      any = true;
-      var items = itemsForDay(tr, dayN);
-      var label = tr === "vocab" ? "Vocabulary deck — Day " + dayN
-                : tr === "grammar" ? "Grammar — Day " + dayN
-                : "Redewendungen — Day " + dayN;
-      body += '<div class="section-label">' + label + " · " + dayMastery(tr, dayN).pct + "% mastered</div>";
-      items.forEach(function (it) {
-        var de = tr === "vocab" ? it.de : tr === "idiom" ? it.phrase : it.title;
-        var en = tr === "vocab" ? it.en.replace(/\//g, " / ") : tr === "idiom" ? it.meaning : it.level + " grammar point";
-        body += '<div class="wordrow">' +
-          '<div class="wordrow-de">' + esc(de) + "</div>" +
-          '<div class="wordrow-en">' + esc(en) + "</div>" +
-          statusTag(tr, it.id) +
-        "</div>";
-      });
-    });
-  });
-
-  if (!any) {
-    body = '<div class="empty empty-sm">' + icon("inbox", "icon-lg") +
-      "<strong>Review only</strong>You practised on this day but did not open a new deck.</div>";
-  }
+  var st = lessonState(dk);
   var d2 = parseKey(dk);
-  openModal(
-    MONTHS[d2.getMonth()] + " " + d2.getDate() + ", " + d2.getFullYear(),
-    d.a + " answers · " + (d.a ? Math.round(d.c / d.a * 100) : 0) + "% right" +
-      (m && m.pct !== null ? " · " + m.mastered + "/" + m.total + " of these now mastered" : ""),
-    body
-  );
+  var title = MONTHS[d2.getMonth()] + " " + d2.getDate() + ", " + d2.getFullYear();
+  var body = '<div class="lesson-state ls-' + st + '">' + LESSON_STATE_LABEL[st] + "</div>";
+  var sub = "";
+  var d = S.days[dk];
+
+  if (st === "future") {
+    var ahead = daysBetween(dateKey(), dk);
+    var likely = pendingNewVocab().slice(0, VOCAB_SLOTS);
+    var nextRule = pendingNewGrammar()[0];
+    sub = ahead + " day" + (ahead === 1 ? "" : "s") + " from now";
+    body += '<div class="chunk-note">A day is ' + VOCAB_SLOTS + " vocabulary slots, up to " +
+      GRAMMAR_SLOTS + " grammar rules and up to " + IDIOM_SLOTS + " phrases. Review that has fallen " +
+      "due is placed first and the rest is filled with new material, so the exact contents are only " +
+      "decided on the day. Below is what is currently queued up next — it will shift if review " +
+      "builds up before then.</div>" +
+      '<div class="section-label">Next new words in the sequence</div>';
+    if (!likely.length) {
+      body += '<div class="empty empty-sm">' + icon("trophy", "icon-lg") +
+        "<strong>All " + words.length + " words introduced</strong>From here every day is pure review.</div>";
+    } else {
+      likely.forEach(function (w) { body += wordRow("vocab", w); });
+    }
+    body += '<div class="section-label">Next new rule</div>';
+    if (!nextRule) {
+      body += '<div class="chunk-note">' + grammarExhaustion() + "</div>";
+    } else {
+      body += wordRow("grammar", nextRule);
+    }
+    var nextPhrases = pendingNewIdioms().slice(0, IDIOM_NEW);
+    body += '<div class="section-label">Next new phrases</div>';
+    if (!nextPhrases.length) {
+      body += '<div class="chunk-note">' + idiomExhaustion() + "</div>";
+    } else {
+      nextPhrases.forEach(function (i) { body += wordRow("idiom", i); });
+    }
+    openModal(title, sub, body);
+    return;
+  }
+
+  if (st === "none") {
+    openModal(title, d ? (d.a + " answers · " + (d.a ? Math.round(d.c / d.a * 100) : 0) + "% right") : "",
+      body + reviewOnlyDayBody(dk));
+    return;
+  }
+
+  /* today / partial / done / not-started all render the stored (or freshly
+     built) lesson. Only today's is committed — merely looking at a past or
+     projected day must not write down a lesson that was never actually
+     studied. */
+  var commit = dk === dateKey();
+  var VL = getVocabLesson(dk, commit);
+  var GL = getGrammarLesson(dk, commit);
+  var IL = getIdiomLesson(dk, commit);
+  var vItems = lessonVocabItems(VL), gItems = lessonGrammarItems(GL),
+      iItems = lessonIdiomItems(IL);
+  var vProg = vocabLessonProgress(VL), gProg = grammarLessonProgress(GL),
+      iProg = idiomLessonProgress(IL);
+  var m = lessonMastery(dk);
+  var p = lessonDayProgress(dk);
+  var o = dayOutcome(dk);
+  var allDone = vProg.done + gProg.done + iProg.done;
+  var allTotal = vProg.total + gProg.total + iProg.total;
+  /* Two different things, kept apart on purpose: what was answered ON the day
+     (fixed, from S.days) and how well those items are known NOW (live, and
+     labelled "now"). Running them together is what made a finished day look
+     like it had lost its result. */
+  sub = allDone + "/" + allTotal + " covered" +
+    (o.attempts ? " · " + o.acc + "% right that day (" + o.attempts + " answers)" : "") +
+    (m && m.pct !== null ? " · " + m.mastered + "/" + m.total + " mastered now" : "");
+
+  if (st === "notstarted") {
+    body += '<div class="chunk-note">A lesson was drawn up for this date but never worked on — ' +
+      "opening the app is enough to plan one, so this may simply be a day you looked at it. " +
+      "Nothing was lost: the material stayed at the front of the queue and keeps appearing " +
+      "until you get to it. You have " + (LESSON_EXPIRY_DAYS + daysBetween(dateKey(), dk)) +
+      " more day" + (LESSON_EXPIRY_DAYS + daysBetween(dateKey(), dk) === 1 ? "" : "s") +
+      " to do it before it expires.</div>";
+  } else if (st === "expired") {
+    body += '<div class="chunk-note">This day was never started, and after ' + LESSON_EXPIRY_DAYS +
+      " days it has expired — the list below is what was set at the time, kept for the record. " +
+      "Nothing was lost: none of this material was removed, and anything still unlearned is in " +
+      "the queue waiting for you.</div>";
+  } else if (p.legacy) {
+    body += '<div class="chunk-note">A day from before the lesson planner. Its record has been ' +
+      "kept, and the mastery marks below are live — they still climb as you review.</div>";
+  }
+
+  /* Expired and pre-planner days are readable but not practisable. */
+  var runnable = st !== "expired" && !p.legacy;
+  var verb = st === "done" ? "Practise " : st === "partial" ? "Continue " :
+             st === "notstarted" ? "Do " : "Start ";
+
+  /* ---- vocabulary ---- */
+  if (vItems.review.length) {
+    body += '<div class="section-label">Vocabulary · review · ' + vItems.review.length + "</div>";
+    vItems.review.forEach(function (w) { body += wordRow("vocab", w); });
+  }
+  if (vItems.fresh.length) {
+    body += '<div class="section-label">Vocabulary · new words · ' + vItems.fresh.length + "</div>";
+    vItems.fresh.forEach(function (w) { body += wordRow("vocab", w); });
+  }
+  if (!vProg.total) {
+    body += '<div class="section-label">Vocabulary</div>' +
+      '<div class="chunk-note">Nothing scheduled — no new words left and nothing due for review.</div>';
+  } else if (runnable) {
+    body += '<button class="btn btn-block" data-open-lesson="vocab:' + dk + '" style="margin-top:14px">' +
+      "<span>" + verb + "the vocabulary</span>" + icon("arrowRight") + "</button>";
+  }
+
+  /* ---- grammar ---- */
+  if (gItems.fresh.length) {
+    body += '<div class="section-label">Sentence structure · new rule</div>';
+    gItems.fresh.forEach(function (g) { body += wordRow("grammar", g); });
+  }
+  if (gItems.review.length) {
+    body += '<div class="section-label">Sentence structure · review · ' + gItems.review.length + "</div>";
+    gItems.review.forEach(function (g) { body += wordRow("grammar", g); });
+  }
+  if (!gProg.total) {
+    body += '<div class="section-label">Sentence structure</div>' +
+      '<div class="chunk-note">' + (grammarExhaustion() || "Nothing scheduled.") +
+      (grammarExhaustion() ? " Nothing due on this day." : "") + "</div>";
+  } else if (runnable) {
+    body += '<button class="btn btn-block" data-open-lesson="grammar:' + dk + '" style="margin-top:14px">' +
+      "<span>" + verb + "the grammar</span>" + icon("arrowRight") + "</button>";
+  }
+
+  /* ---- Redewendungen ---- */
+  if (iItems.fresh.length) {
+    body += '<div class="section-label">Redewendungen · new phrases · ' + iItems.fresh.length + "</div>";
+    iItems.fresh.forEach(function (i) { body += wordRow("idiom", i); });
+  }
+  if (iItems.review.length) {
+    body += '<div class="section-label">Redewendungen · review · ' + iItems.review.length + "</div>";
+    iItems.review.forEach(function (i) { body += wordRow("idiom", i); });
+  }
+  if (!iProg.total) {
+    body += '<div class="section-label">Redewendungen</div>' +
+      '<div class="chunk-note">' + (idiomExhaustion() || "Nothing scheduled.") +
+      (idiomExhaustion() ? " Nothing due on this day." : "") + "</div>";
+  } else if (runnable) {
+    body += '<button class="btn btn-block" data-open-lesson="idiom:' + dk + '" style="margin-top:14px">' +
+      "<span>" + verb + "the phrases</span>" + icon("arrowRight") + "</button>";
+  }
+
+  if (!allTotal) {
+    body += '<div class="empty empty-sm">' + icon("checkCircle", "icon-lg") +
+      "<strong>Nothing scheduled</strong>No new material left and nothing due for review.</div>";
+  }
+  openModal(title, sub, body);
+}
+
+/* Runs a specific date's lesson through the existing vocabulary drill. */
+function openVocabLesson(dk) {
+  dk = dk || dateKey();
+  if (lessonBlocked(dk)) return;
+  var L = getVocabLesson(dk);
+  var pool = lessonVocabAll(L);
+  if (!pool.length) { showToast("Nothing scheduled for that day.", "err"); return; }
+  closeModal();
+  var d2 = parseKey(dk);
+  openVocab(pool, dk === dateKey()
+    ? "Today's lesson"
+    : "Lesson — " + MONTHS_SHORT[d2.getMonth()] + " " + d2.getDate());
 }
 
 function renderHome() {
   document.getElementById("tagline").textContent =
-    "Day " + currentDay("vocab") + " of " + maxDay.vocab + " · " + words.length + " words, " +
+    /* "Day 12 of 31" is gone with the decks — there is no fixed number of days
+       any more, because the schedule stretches to fit however much review has
+       built up. Progress through the sequence is the honest replacement. */
+    (words.length - pendingNewVocab().length) + " of " + words.length + " words met · " +
     GRAMMAR.length + " rules, " + IDIOMS.length + " phrases.";
   renderTopStrip();
   renderLevelCard();
@@ -3482,34 +4304,33 @@ function showSadFace() {
 
 /* =========================================================================
    SECTION: VOCABULARY LESSON
-   New words from today's fixed deck, interleaved with the merged review queue
-   (flagged + error journal + spaced-repetition due) at roughly one in three.
+   Runs a fixed set of words — a date's lesson, a scenario deck, or an error
+   drill. The session never picks its own material: whoever opens it supplies
+   the pool, and the pool is the whole session.
    ========================================================================= */
-var vocabSession = { day: 1, pool: null, label: "", counter: 0, current: null, answered: false };
+var vocabSession = { pool: [], label: "", counter: 0, current: null, answered: false };
 
-function openVocab(day, pool, label) {
+function openVocab(pool, label) {
   vocabSession = {
-    day: day || currentDay("vocab"),
-    pool: pool || null,
+    pool: pool || [],
     label: label || "",
     counter: 0, current: null, answered: false
   };
-  if (!pool) noteDeck("vocab", vocabSession.day);
-  document.getElementById("vocabTitle").textContent = label || ("Vocabulary — Day " + vocabSession.day);
+  document.getElementById("vocabTitle").textContent = label || "Vocabulary";
   showView("vocab-view");
   renderVocabBar();
   renderVocabToday();
   renderVocabCard();
 }
 
-function vocabPool() {
-  return vocabSession.pool || itemsForDay("vocab", vocabSession.day);
-}
+function vocabPool() { return vocabSession.pool; }
 
 function vocabPickNext() {
   var pool = vocabPool();
   var news = pool.filter(function (w) { return statusOf("vocab", w.id) === "new"; });
-  var revs = reviewQueue("vocab", vocabSession.pool ? pool : null);
+  /* Review is drawn only from this session's pool, so a lesson stays the size
+     it was built as. */
+  var revs = reviewQueue("vocab", pool);
   if (!news.length && !revs.length) return null;
   if (!news.length) return revs[0];
   if (!revs.length) return news[0];
@@ -3566,9 +4387,9 @@ function renderVocabCard() {
     if (allMastered) showConfetti();
     area.innerHTML = '<div class="empty' + (allMastered ? " celebrate" : "") + '">' +
       icon(allMastered ? "trophy" : "checkCircle", "icon-lg") +
-      "<strong>" + (allMastered ? "Deck mastered!" : "Nothing due right now") + "</strong>" +
+      "<strong>" + (allMastered ? "Lesson mastered!" : "Nothing due right now") + "</strong>" +
       (allMastered
-        ? "Every word in this deck is at Mastered. The next deck is unlocked on the home screen."
+        ? "Every word in this lesson is at Mastered. Tomorrow's lesson will bring new ones."
         : "You have introduced everything here. Come back later today — the next exposure is scheduled, not instant.") +
       '<button class="btn btn-ghost" data-back type="button">Back to home</button>' +
       "</div>";
@@ -3581,7 +4402,9 @@ function renderVocabCard() {
   var html = '<div class="card stage' + stage + '">' +
     '<div class="prompt-label"><span>' +
       (stage === 1 ? "Multiple choice" : stage === 2 ? "German → English" : "English → German") +
-    "</span><span>" + w.level + " · Day " + w.day + "</span></div>" +
+    /* The theme is what a word actually belongs to; its old deck number was
+       an artefact of chunking and told the learner nothing. */
+    "</span><span>" + w.level + " · " + esc(w.theme) + "</span></div>" +
     '<label class="flag-row"><input type="checkbox" id="flagword"' + (flagged ? " checked" : "") + "> " +
     icon("flag", "icon-sm") + "<span>Flag this — I want extra practice</span></label>";
 
@@ -3718,25 +4541,82 @@ document.getElementById("vocab-stage").addEventListener("click", function (e) {
    Examples are drawn from vocabulary the learner has already met, so grammar
    is never taught in the abstract.
    ========================================================================= */
-var gSession = { lesson: null, step: 0, right: 0, asked: 0, answered: false, built: [] };
+var gSession = { lesson: null, mode: "full", step: 0, right: 0, asked: 0, answered: false,
+                 built: [], queue: [], qi: 0, label: "" };
 
-function openGrammar(day) {
-  var d = day || currentDay("grammar");
-  var lesson = itemsForDay("grammar", d)[0];
-  if (!lesson) { showToast("No grammar lesson for that day.", "err"); return; }
-  gSession = { lesson: lesson, step: 0, right: 0, asked: 0, answered: false, built: [] };
-  noteDeck("grammar", d);
-  document.getElementById("grammarTitle").textContent = lesson.title;
-  document.getElementById("grammarMeta").textContent = lesson.level + " · Day " + d;
+/* Runs a single rule.
+     mode "full"     — rule, modelled examples, practice, free production.
+                       A first meeting with the rule.
+     mode "practice" — the practice questions only. That is what a REVIEW is:
+                       re-reading the rule immediately beforehand would hand
+                       over the answers, and the free-production step belongs
+                       to learning the rule, not to proving you still know it. */
+function startGrammarRule(entry) {
+  var L = grammarById[entry.id];
+  if (!L) { showToast("That rule is missing.", "err"); return; }
+  gSession.lesson = L;
+  gSession.mode = entry.mode || "full";
+  gSession.step = gSession.mode === "practice" ? 1 : 0;
+  gSession.right = 0;
+  gSession.asked = 0;
+  gSession.answered = false;
+  gSession.built = [];
+  noteTrackTouched("grammar");
+  document.getElementById("grammarTitle").textContent = L.title;
+  /* "New rule" only when it genuinely is one — the scenario decks link
+     straight to rules the learner may have met long ago. */
+  var kind = gSession.mode === "practice" ? "Review"
+           : statusOf("grammar", L.id) === "new" ? "New rule" : "Full lesson";
+  document.getElementById("grammarMeta").textContent =
+    L.level + " · " + kind +
+    (gSession.queue.length > 1 ? " · " + (gSession.qi + 1) + " of " + gSession.queue.length : "") +
+    (gSession.label ? " · " + gSession.label : "");
   showView("grammar-view");
   renderGrammarStep();
 }
 
+/* A date's whole grammar lesson: the new rule first, then everything that has
+   fallen due, run back to back without returning to the home screen. */
+function openGrammarLesson(dk) {
+  dk = dk || dateKey();
+  if (lessonBlocked(dk)) return;
+  var L = getGrammarLesson(dk);
+  var items = lessonGrammarItems(L);
+  if (!items.fresh.length && !items.review.length) {
+    showToast("No grammar scheduled for that day.", "err");
+    return;
+  }
+  closeModal();
+  var d2 = parseKey(dk);
+  gSession.queue = items.fresh.map(function (g) { return { id: g.id, mode: "full" }; })
+    .concat(items.review.map(function (g) { return { id: g.id, mode: "practice" }; }));
+  gSession.qi = 0;
+  gSession.label = dk === dateKey() ? "" : MONTHS_SHORT[d2.getMonth()] + " " + d2.getDate();
+  startGrammarRule(gSession.queue[0]);
+}
+
+/* One rule, full lesson, outside the daily schedule — the scenario decks link
+   straight to a rule this way. Addressed by rule id: it used to go through a
+   day number, which only ever worked because one rule happened to sit on each
+   day, and that assumption died with the deck system. */
+function openGrammarRule(id) {
+  var rule = grammarById[id];
+  if (!rule) { showToast("That rule is missing.", "err"); return; }
+  closeModal();
+  gSession.queue = [{ id: rule.id, mode: "full" }];
+  gSession.qi = 0;
+  gSession.label = "";
+  startGrammarRule(gSession.queue[0]);
+}
+
 function renderGrammarDots() {
-  var total = gSession.lesson.items.length + 2;
+  var items = gSession.lesson.items.length;
+  /* full mode has the rule page in front and free production at the end */
+  var total = gSession.mode === "practice" ? items : items + 2;
+  var pos = gSession.mode === "practice" ? gSession.step - 1 : gSession.step;
   var html = "";
   for (var i = 0; i < total; i++) {
-    html += '<i class="' + (i < gSession.step ? "done" : i === gSession.step ? "now" : "") + '"></i>';
+    html += '<i class="' + (i < pos ? "done" : i === pos ? "now" : "") + '"></i>';
   }
   document.getElementById("grammarDots").innerHTML = html;
 }
@@ -3793,9 +4673,9 @@ function renderGrammarStep() {
     return;
   }
 
-  /* Final step: free production */
+  /* Final step: free production — skipped entirely on a review pass */
   if (gSession.step === L.items.length + 1) {
-    var score = gSession.asked ? Math.round(gSession.right / gSession.asked * 100) : 0;
+    if (gSession.mode === "practice") { finishGrammar(); return; }
     area.innerHTML =
       '<div class="card grammar"><div class="prompt-label"><span>Free production</span><span>' +
         gSession.right + "/" + gSession.asked + " in practice</span></div>" +
@@ -3824,16 +4704,27 @@ function finishGrammar() {
   gradeItem("grammar", L.id, passed, passed ? "" : gSession.right + "/" + gSession.asked);
   var st = statusOf("grammar", L.id);
   if (passed) showConfetti();
+  var more = gSession.qi < gSession.queue.length - 1;
   document.getElementById("grammar-stage").innerHTML =
     '<div class="empty' + (passed ? " celebrate" : "") + '">' + icon(passed ? "trophy" : "alert", "icon-lg") +
-    "<strong>" + (passed ? "Lesson passed" : "Worth another pass") + "</strong>" +
+    "<strong>" + (passed ? "Rule passed" : "Worth another pass") + "</strong>" +
     gSession.right + " of " + gSession.asked + " right. This rule is now at <b>" + STATUS_LABEL[st] +
     "</b> and will come back on its own schedule — grammar is tracked exactly like vocabulary, never one-and-done." +
     '<div style="display:flex;gap:8px;margin-top:8px">' +
       '<button class="btn btn-ghost" data-back type="button">Home</button>' +
-      '<button class="btn" id="gRedo" type="button">Redo lesson</button>' +
+      '<button class="btn btn-ghost" id="gRedo" type="button">Redo</button>' +
+      (more ? '<button class="btn" id="gNextRule" type="button">Next rule (' +
+        (gSession.qi + 2) + " of " + gSession.queue.length + ")</button>" : "") +
     "</div></div>";
-  document.getElementById("gRedo").addEventListener("click", function () { openGrammar(gSession.lesson.day); });
+  document.getElementById("gRedo").addEventListener("click", function () {
+    startGrammarRule(gSession.queue[gSession.qi]);
+  });
+  if (more) {
+    document.getElementById("gNextRule").addEventListener("click", function () {
+      gSession.qi++;
+      startGrammarRule(gSession.queue[gSession.qi]);
+    });
+  }
   renderGrammarDots();
 }
 
@@ -3904,21 +4795,44 @@ document.getElementById("grammar-stage").addEventListener("click", function (e) 
    Whole-chunk memorisation: recognise the meaning, then fill the missing
    word, then produce the whole phrase from the meaning alone.
    ========================================================================= */
-var iSession = { day: 1, counter: 0, current: null, answered: false, cloze: null };
+var iSession = { pool: [], label: "", counter: 0, current: null,
+                 answered: false, cloze: null };
 
-function openIdiom(day) {
-  var d = day || currentDay("idiom");
-  iSession = { day: d, counter: 0, current: null, answered: false, cloze: null };
-  noteDeck("idiom", d);
-  document.getElementById("idiomTitle").textContent = "Redewendungen — Day " + d;
+/* Same shape as openVocab: the caller supplies the phrases, and that set is
+   the whole session. */
+function openIdiom(pool, label) {
+  iSession = {
+    pool: pool || [],
+    label: label || "",
+    counter: 0, current: null, answered: false, cloze: null
+  };
+  document.getElementById("idiomTitle").textContent = label || "Redewendungen";
   showView("idiom-view");
   renderIdiomCard();
 }
 
+/* Runs a specific date's phrases through the existing idiom drill. */
+function openIdiomLesson(dk) {
+  dk = dk || dateKey();
+  if (lessonBlocked(dk)) return;
+  var L = getIdiomLesson(dk);
+  var pool = lessonIdiomAll(L);
+  if (!pool.length) { showToast("No phrases scheduled for that day.", "err"); return; }
+  closeModal();
+  var d2 = parseKey(dk);
+  openIdiom(pool, dk === dateKey()
+    ? "Today's phrases"
+    : "Phrases — " + MONTHS_SHORT[d2.getMonth()] + " " + d2.getDate());
+}
+
+function idiomPool() { return iSession.pool; }
+
+/* New phrases with a due one folded in at roughly one in three, drawn only
+   from this session's pool so a lesson stays the size it was built as. */
 function idiomPickNext() {
-  var pool = itemsForDay("idiom", iSession.day);
+  var pool = idiomPool();
   var news = pool.filter(function (i) { return statusOf("idiom", i.id) === "new"; });
-  var revs = reviewQueue("idiom");
+  var revs = reviewQueue("idiom", pool);
   if (!news.length && !revs.length) return null;
   if (!news.length) return revs[0];
   if (!revs.length) return news[0];
@@ -3947,15 +4861,20 @@ function renderIdiomCard() {
   iSession.current = it;
   iSession.answered = false;
 
-  var pool = itemsForDay("idiom", iSession.day);
+  var pool = idiomPool();
   var mast = pool.filter(function (x) { return statusOf("idiom", x.id) === "mastered"; }).length;
   document.getElementById("idiomMeta").textContent = mast + "/" + pool.length + " mastered";
 
   if (!it) {
-    area.innerHTML = '<div class="empty">' + icon("checkCircle", "icon-lg") +
-      "<strong>Nothing due right now</strong>These phrases are scheduled, not crammed. Come back later today." +
+    var finished = pool.length && !pool.some(function (x) {
+      return statusOf("idiom", x.id) === "new";
+    });
+    area.innerHTML = '<div class="empty' + (finished ? " celebrate" : "") + '">' +
+      icon(finished ? "trophy" : "checkCircle", "icon-lg") +
+      "<strong>" + (finished ? "Phrases done for today" : "Nothing due right now") + "</strong>" +
+      "These phrases are scheduled, not crammed. Come back later today." +
       '<button class="btn btn-ghost" data-back type="button">Back to home</button></div>' +
-      '<div class="section-label">Today\'s phrases</div>' +
+      '<div class="section-label">' + (iSession.label || "Today's phrases") + "</div>" +
       pool.map(idiomRefCard).join("");
     return;
   }
@@ -4249,7 +5168,7 @@ function openScenario(id) {
   if (gs.length) {
     html += '<div class="section-label">Grammar that matters here</div>' +
       gs.map(function (g) {
-        return '<button class="lesson-card" data-gopen="' + g.day + '" type="button">' +
+        return '<button class="lesson-card" data-gopen="' + esc(g.id) + '" type="button">' +
           '<div class="lesson-icon" style="color:var(--track-grammar)">' + icon("blocks", "icon-md") + "</div>" +
           '<div class="lesson-info"><div class="lesson-title">' + esc(g.title) + "</div>" +
           '<div class="lesson-sub">' + g.level + " · " + STATUS_LABEL[statusOf("grammar", g.id)] + "</div></div>" +
@@ -4266,11 +5185,11 @@ document.getElementById("scenario-view").addEventListener("click", function (e) 
   var pr = e.target.closest("[data-practice-scenario]");
   if (pr) {
     var s = SCENARIOS.filter(function (x) { return x.id === pr.dataset.practiceScenario; })[0];
-    openVocab(currentDay("vocab"), scenarioWords(s), s.title);
+    openVocab(scenarioWords(s), s.title);
     return;
   }
   var go = e.target.closest("[data-gopen]");
-  if (go) { openGrammar(+go.dataset.gopen); return; }
+  if (go) { openGrammarRule(go.dataset.gopen); return; }
   var fl = e.target.closest("[data-sflag]");
   if (fl) {
     var id = fl.dataset.sflag;
@@ -4328,7 +5247,7 @@ function openErrors() {
   if (btn) btn.addEventListener("click", function () {
     var pool = S.errors.filter(function (e) { return e.type === "vocab" && wordById[e.id]; })
       .map(function (e) { return wordById[e.id]; });
-    openVocab(currentDay("vocab"), pool, "Error journal drill");
+    openVocab(pool, "Error journal drill");
   });
   showView("errors-view");
 }
@@ -4532,21 +5451,27 @@ function noKeyPanel(what) {
 /* =========================================================================
    SECTION: COMPREHENSIBLE-INPUT MINI-NARRATIVE
    A short text built ONLY from words already met, so it is real connected
-   language that never exceeds the current level. Cached per deck day.
+   language that never exceeds the current level.
+
+   Cached per DATE since Stage 7, and the words it features are the ones
+   today's lesson actually introduced. Under the deck system it keyed off a
+   deck number, which stopped meaning anything once days stopped being decks.
+   Stories cached under an old numeric key are simply left behind — they are
+   regenerable text, and a stale one would highlight the wrong words.
    ========================================================================= */
 function openStory() {
   showView("story-view");
-  var day = currentDay("vocab");
-  document.getElementById("storyMeta").textContent = "Day " + day;
+  var dk = dateKey();
+  var todays = lessonVocabItems(getVocabLesson(dk)).fresh;
+  document.getElementById("storyMeta").textContent = formatDate(dk);
   var area = document.getElementById("story-stage");
-  var cached = S.stories[day];
+  var cached = S.stories[dk];
 
-  if (cached) { renderStory(cached, day); return; }
+  if (cached) { renderStory(cached, todays); return; }
   if (!aiReady()) { area.innerHTML = noKeyPanel("Today's story"); return; }
 
   area.innerHTML = '<div class="loading-row"><div class="spinner"></div><span>Writing a story from words you already know…</span></div>';
 
-  var todays = itemsForDay("vocab", day);
   var known = knownVocabList(220);
   var grammarDone = GRAMMAR.filter(function (g) { return statusOf("grammar", g.id) !== "new"; })
     .map(function (g) { return g.title; });
@@ -4563,9 +5488,9 @@ function openStory() {
 
   callClaude({ system: sys, user: user, effort: "low", maxTokens: 3000 })
     .then(function (text) {
-      S.stories[day] = text;
+      S.stories[dk] = text;
       save();
-      renderStory(text, day);
+      renderStory(text, todays);
     })
     .catch(function (err) {
       area.innerHTML = '<div class="empty">' + icon("alert", "icon-lg") + "<strong>Could not generate</strong>" +
@@ -4576,8 +5501,7 @@ function openStory() {
     });
 }
 
-function renderStory(text, day) {
-  var todays = itemsForDay("vocab", day);
+function renderStory(text, todays) {
   /* Highlight today's words so the new material is visible in real context. */
   var html = esc(text);
   todays.slice().sort(function (a, b) { return b.de.length - a.de.length; }).forEach(function (w) {
@@ -4608,7 +5532,7 @@ function renderStory(text, day) {
     "</div></div>";
   var rg = document.getElementById("storyRegen");
   if (rg) rg.addEventListener("click", function () {
-    delete S.stories[day]; save(); openStory();
+    delete S.stories[dateKey()]; save(); openStory();
   });
 }
 
@@ -4807,6 +5731,16 @@ document.addEventListener("click", function (e) {
     return;
   }
   if (e.target.closest("#openSettingsFromEmpty")) { openSettings(); return; }
+  /* data-open-lesson is "track:date" — one attribute for every track's start
+     button. */
+  var ol = e.target.closest("[data-open-lesson]");
+  if (ol) {
+    var part = ol.getAttribute("data-open-lesson").split(":");
+    if (part[0] === "grammar") openGrammarLesson(part[1]);
+    else if (part[0] === "idiom") openIdiomLesson(part[1]);
+    else openVocabLesson(part[1]);
+    return;
+  }
 });
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") closeModal();
@@ -4823,9 +5757,9 @@ document.getElementById("settingsBtn").addEventListener("click", openSettings);
 
 /* home cards */
 document.getElementById("home-view").addEventListener("click", function (e) {
-  if (e.target.closest("#vocabCard")) { openVocab(currentDay("vocab")); return; }
-  if (e.target.closest("#grammarCard")) { openGrammar(currentDay("grammar")); return; }
-  if (e.target.closest("#idiomCard")) { openIdiom(currentDay("idiom")); return; }
+  if (e.target.closest("#vocabCard")) { openVocabLesson(dateKey()); return; }
+  if (e.target.closest("#grammarCard")) { openGrammarLesson(dateKey()); return; }
+  if (e.target.closest("#idiomCard")) { openIdiomLesson(dateKey()); return; }
   if (e.target.closest("#storyCard")) { openStory(); return; }
   if (e.target.closest("#writeCard")) { openWrite(); return; }
   if (e.target.closest("#browseCard")) { openBrowse(); return; }
@@ -4879,11 +5813,17 @@ document.getElementById("import").addEventListener("click", function () {
       S = Object.assign(blankState(), d);
       S.settings = Object.assign(blankState().settings, d.settings || {});
       if (!S.settings.apiKey) S.settings.apiKey = key;   /* keep the local key */
+      S.v = d.v || 2;      /* an older backup must not claim to be current */
       loadVocab();
+      /* A backup taken before v3 carries deck history and no lessons, so it
+         needs exactly the same conversion a stored v2 save gets. */
+      var made = upgradeState();
       save();
       io.classList.add("hidden"); ionote.textContent = "";
       goHome();
-      showToast("Progress restored.", "ok");
+      showToast(made
+        ? "Progress restored — " + made + " past day" + (made === 1 ? "" : "s") + " converted."
+        : "Progress restored.", "ok");
     } catch (e) {
       showToast("That backup text isn't valid.", "err");
       ionote.textContent = "That backup text isn't valid. Paste the whole exported block.";
@@ -4901,7 +5841,7 @@ document.getElementById("import").addEventListener("click", function () {
   save();
   io.classList.add("hidden"); ionote.textContent = "";
   goHome();
-  showToast("Added " + added.length + " words. Decks re-chunked to Day " + maxDay.vocab + ".", "ok");
+  showToast("Added " + added.length + " words · " + words.length + " in the sequence now.", "ok");
 });
 
 document.getElementById("reset").addEventListener("click", function () {
